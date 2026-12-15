@@ -168,21 +168,25 @@ Simulator can run x86_64 apps under Rosetta.
   `xcodebuild -downloadPlatform iOS -architectureVariant universal`.
 - Device builds are `arm64`; universal device+simulator builds are not
   produced by the script (it configures one SDK at a time).
-- The script uses the Xcode generator, as required by Qt's iOS workflow.
+- The Xcode generator is the default and is required for signed archives and
+  App Store exports. `--ninja` / `SWMCU_IOS_GENERATOR=Ninja` builds simulator
+  and unsigned device bundles with CMake/Ninja without an Xcode project, which
+  also works in headless environments where Xcode's DerivedData is unavailable.
 
 ## Verification status
 
 - Locally validated: `Info.plist.in`, `LaunchScreen.storyboard` and
   `ExportOptions.plist.in` pass `plutil -lint` and `xmllint`; the storyboard
-  compiles with `xcrun ibtool`; a Qt 6.8 CMake probe app configured with
-  `QT_APPLE_SDK=iphoneos` and `QT_HOST_PATH=<Qt>/macos` (Ninja generator)
-  produced a bundle with the expected Info.plist values and copied
-  `LaunchScreen.storyboard`; `xcrun actool` compiled the single-size
-  `Assets.xcassets` (produces `Assets.car`, `AppIcon60x60@2x.png`,
-  `AppIcon76x76@2x~ipad.png` and a partial plist); merging the partial plist and
-  ad-hoc `codesign --force --sign -` both succeeded.
-- Not validated in this environment: `xcodebuild archive` / `-exportArchive`
-  (the sandboxed build environment cannot write Xcode's DerivedData directory);
-  run the signed/unsigned device commands on a macOS machine or CI runner with
-  Xcode and signing configured. Simulator builds were not executed here for the
-  same reason.
+  compiles with `xcrun ibtool`; the full app was built for arm64 iOS devices
+  with Qt 6.8.3 + Quick 3D using `--ninja --unsigned`; `xcrun actool` compiled
+  `Assets.xcassets`; platform metadata was injected; the launch storyboard was
+  copied; and both `swmcu-1.0.0-ios-arm64-unsigned.zip` and `.ipa` were created
+  with the expected bundle ID, version, icons and document types. An x86_64
+  simulator build via `--simulator --ninja` was also packaged and ad-hoc signed.
+- Not validated in this environment: signed `xcodebuild archive` /
+  `-exportArchive` (needs an Apple Developer team, provisioning profile and
+  Xcode project generation); installing on hardware; and simulator launch
+  (Qt 6.8 simulator libraries are x86_64, while the default Xcode 26+ simulator
+  runtime here is arm64-only; install the universal platform component with
+  `xcodebuild -downloadPlatform iOS -architectureVariant universal` or use an
+  Apple Silicon-compatible Qt build).

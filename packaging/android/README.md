@@ -140,8 +140,13 @@ bump these). Do not edit those versions unless the Qt kit requires it.
 
 - Locally validated: XML well-formedness of the manifest and resources; Android
   resource compilation/linking of `res/` with the Android SDK `aapt2` build tool
-  (see `docs/PACKAGING.md` for the exact matrix). No Qt for Android kit is
-  installed in the primary development environment, so no APK was built there.
-- Requires target SDK/CI: building, signing and installing APKs/AABs requires a
-  Qt 6.8+ for Android kit plus Android SDK/NDK/JDK; CI includes an Android debug
-  APK job (and an optional release job gated on secrets).
+  (see `docs/PACKAGING.md` for the exact matrix).
+- Built locally: a debug arm64-v8a APK with Qt 6.8.3 for Android, Quick 3D,
+  SDK platform 36, build-tools 36.0.0, NDK 27.0.12077973 and JDK 21. `aapt2
+  dump badging` and `apksigner verify` passed; the obsolete `NormalTheme`
+  reference was removed from the manifest after resource linking failed on the
+  Qt 6.8.3 template. The APK was not launched on an emulator/device (no AVD
+  system image was installed).
+- Requires target SDK/CI: running on a device/emulator, release APKs and AABs
+  need an emulator/device plus a release keystore; CI includes an Android debug
+  APK job and an optional release job gated on secrets.

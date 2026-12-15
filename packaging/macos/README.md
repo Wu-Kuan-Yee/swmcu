@@ -90,8 +90,18 @@ notarizes and staples the DMG when `SWMCU_NOTARY_PROFILE` is set.
   validation environment because disk image creation is blocked there; it uses
   the standard `hdiutil create -srcfolder` flow with a `diskutil image create
   from` fallback and should be exercised on a normal macOS session or CI runner.
+- A second full build with the official Qt 6.8.3 macOS kit + Quick 3D produced a
+  deployed, ad-hoc signed `swmcu-1.0.0-macos-arm64.zip` (61 MB): the script
+  explicitly re-signs the outer bundle after `macdeployqt` so strict
+  verification passes, and the app was extracted from the zip and launched
+  successfully. Qt 6.8.3's prebuilt `QtGui` links the legacy `AGL` framework,
+  which is missing from the macOS 26+ SDK; that local build was linked against
+  an empty stub framework (swmcu uses no AGL symbols). On older macOS SDKs
+  (including the macOS 14 CI runner) the framework is present.
 - Not validated in this environment: Developer ID signing, notarization and
   stapling (they require an Apple Developer identity and notarytool profile).
   Note that Homebrew's split Qt prefixes cause `macdeployqt` to report
   unresolved-rpath warnings for unrelated QML modules; prefer the official Qt
-  online-installer kit for release packaging.
+  online-installer kit for release packaging, and remove/unset optional SQL
+  plugins if you want to avoid harmless missing-dylib warnings during
+  deployment.
