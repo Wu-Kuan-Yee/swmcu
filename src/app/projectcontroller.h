@@ -96,6 +96,9 @@ public:
     Q_INVOKABLE QVector3D pinPosition(const QString& compId, const QString& pinId) const;
     Q_INVOKABLE QVariantMap pinMeta(const QString& compId, const QString& pinId) const;
     Q_INVOKABLE QVariantMap componentMeta(const QString& compId) const;
+    Q_INVOKABLE QVariantList componentsInfo() const;
+    Q_INVOKABLE QVariantList pinsInfo() const;
+    Q_INVOKABLE QVariantList wiresInfo() const;
 
     // Serialization / integration.
     QJsonObject circuitJson() const;

@@ -93,6 +93,7 @@ var icons = {
     "pan_tool": "\ue925",
     "pause": "\ue034",
     "photo_camera": "\ue412",
+    "pinch": "\ueb38",
     "play_arrow": "\ue037",
     "power": "\ue63c",
     "precision_manufacturing": "\uf049",

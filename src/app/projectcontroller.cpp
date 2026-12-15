@@ -359,6 +359,116 @@ QVariantMap ProjectController::componentMeta(const QString& compId) const
     return map;
 }
 
+QVariantList ProjectController::componentsInfo() const
+{
+    QVariantList list;
+    for (const ComponentData& c : m_components->items()) {
+        QVariantMap m;
+        m.insert(QStringLiteral("id"), c.id);
+        m.insert(QStringLiteral("partId"), c.partId);
+        m.insert(QStringLiteral("nameKey"), c.nameKey);
+        m.insert(QStringLiteral("kind"), c.kind);
+        m.insert(QStringLiteral("isBoard"), c.isBoard);
+        m.insert(QStringLiteral("x"), c.x);
+        m.insert(QStringLiteral("z"), c.z);
+        m.insert(QStringLiteral("rotation"), c.rotation);
+        m.insert(QStringLiteral("selected"), c.selected);
+        m.insert(QStringLiteral("props"), c.props);
+        if (c.isBoard) {
+            if (const BoardDef* b = Catalog::instance().board(c.partId)) {
+                m.insert(QStringLiteral("width"), b->size.width());
+                m.insert(QStringLiteral("depth"), b->size.height());
+                m.insert(QStringLiteral("color"), b->pcbColor);
+                m.insert(QStringLiteral("accent"), b->accent);
+            }
+        } else if (const PartDef* p = Catalog::instance().part(c.partId)) {
+            m.insert(QStringLiteral("glyph"), p->glyph);
+            QString accent = QStringLiteral("#22d3ee");
+            if (p->accentRole == QLatin1String("coral"))
+                accent = QStringLiteral("#fb7185");
+            else if (p->accentRole == QLatin1String("amber"))
+                accent = QStringLiteral("#fbbf24");
+            else if (p->accentRole == QLatin1String("violet"))
+                accent = QStringLiteral("#a78bfa");
+            else if (p->accentRole == QLatin1String("emerald"))
+                accent = QStringLiteral("#34d399");
+            else if (p->accentRole == QLatin1String("muted"))
+                accent = QStringLiteral("#94a3b8");
+            m.insert(QStringLiteral("accent"), accent);
+            m.insert(QStringLiteral("width"), p->footprint.width());
+            m.insert(QStringLiteral("depth"), p->footprint.height());
+        }
+        list.append(m);
+    }
+    return list;
+}
+
+QVariantList ProjectController::pinsInfo() const
+{
+    QVariantList list;
+    for (const ComponentData& c : m_components->items()) {
+        if (c.isBoard) {
+            const BoardDef* b = Catalog::instance().board(c.partId);
+            if (!b)
+                continue;
+            for (const PinDef& p : b->pins) {
+                const QVector3D pos = pinWorldPosition(p, c.x, c.z, c.rotation);
+                QVariantMap m;
+                m.insert(QStringLiteral("componentId"), c.id);
+                m.insert(QStringLiteral("pinId"), p.id);
+                m.insert(QStringLiteral("label"), p.label);
+                m.insert(QStringLiteral("kind"), p.kind);
+                m.insert(QStringLiteral("powerRole"), p.powerRole);
+                m.insert(QStringLiteral("adcChannel"), p.adcChannel);
+                m.insert(QStringLiteral("isBoard"), true);
+                m.insert(QStringLiteral("x"), pos.x());
+                m.insert(QStringLiteral("y"), pos.y());
+                m.insert(QStringLiteral("z"), pos.z());
+                list.append(m);
+            }
+        } else if (const PartDef* part = Catalog::instance().part(c.partId)) {
+            for (const PinDef& p : part->pins) {
+                const QVector3D pos = pinWorldPosition(p, c.x, c.z, c.rotation);
+                QVariantMap m;
+                m.insert(QStringLiteral("componentId"), c.id);
+                m.insert(QStringLiteral("pinId"), p.id);
+                m.insert(QStringLiteral("label"), p.label);
+                m.insert(QStringLiteral("kind"), p.kind);
+                m.insert(QStringLiteral("isBoard"), false);
+                m.insert(QStringLiteral("x"), pos.x());
+                m.insert(QStringLiteral("y"), pos.y());
+                m.insert(QStringLiteral("z"), pos.z());
+                list.append(m);
+            }
+        }
+    }
+    return list;
+}
+
+QVariantList ProjectController::wiresInfo() const
+{
+    QVariantList list;
+    for (const WireData& w : m_wires->items()) {
+        QVariantMap m;
+        m.insert(QStringLiteral("id"), w.id);
+        m.insert(QStringLiteral("fromComponent"), w.fromComponent);
+        m.insert(QStringLiteral("fromPin"), w.fromPin);
+        m.insert(QStringLiteral("toComponent"), w.toComponent);
+        m.insert(QStringLiteral("toPin"), w.toPin);
+        m.insert(QStringLiteral("color"), w.color);
+        m.insert(QStringLiteral("soldered"), w.soldered);
+        m.insert(QStringLiteral("selected"), w.selected);
+        m.insert(QStringLiteral("x1"), w.x1);
+        m.insert(QStringLiteral("z1"), w.z1);
+        m.insert(QStringLiteral("x2"), w.x2);
+        m.insert(QStringLiteral("z2"), w.z2);
+        m.insert(QStringLiteral("fromLabel"), w.fromPinLabel);
+        m.insert(QStringLiteral("toLabel"), w.toPinLabel);
+        list.append(m);
+    }
+    return list;
+}
+
 QVector3D ProjectController::pinPosition(const QString& compId, const QString& pinId) const
 {
     const ResolvedPin p = resolvePin(compId, pinId);

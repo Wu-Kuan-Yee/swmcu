@@ -6,6 +6,9 @@
 #include "app/projectcontroller.h"
 #include "app/simulationcontroller.h"
 #include "app/themecontroller.h"
+#ifdef SWMCU_ENABLE_3D
+#include "scene/wiregeometry.h"
+#endif
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -20,6 +23,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QVariantMap>
+#include <qqml.h>
 
 using namespace swmcu::app;
 
@@ -87,6 +91,9 @@ int main(int argc, char* argv[])
 
     registerFonts();
     QQuickStyle::setStyle(QStringLiteral("Basic"));
+#ifdef SWMCU_ENABLE_3D
+    qmlRegisterType<swmcu::scene::WireGeometry>("Swmcu.Scene", 1, 0, "WireGeometry");
+#endif
 
     ThemeController theme;
     AppController appController;

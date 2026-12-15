@@ -52,7 +52,10 @@ set_target_properties(swmcu_sim PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE 
 # Application
 # ---------------------------------------------------------------------------
 file(GLOB SWMCU_APP_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp")
-file(GLOB SWMCU_SCENE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/scene/*.cpp")
+set(SWMCU_SCENE_SOURCES "")
+if(SWMCU_ENABLE_3D)
+    file(GLOB SWMCU_SCENE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/scene/*.cpp")
+endif()
 
 qt_add_executable(swmcu
     src/main.cpp
@@ -209,12 +212,15 @@ install(TARGETS swmcu
 )
 if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT IOS)
     install(FILES packaging/linux/swmcu.desktop
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
+        RENAME org.swmcu.swmcu.desktop)
     install(FILES packaging/linux/org.swmcu.swmcu.metainfo.xml
         DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo")
-    install(FILES resources/icons/swmcu-256.png
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps"
-        RENAME swmcu.png)
+    foreach(_swmcu_icon_size 16 32 48 64 128 256 512)
+        install(FILES "resources/icons/swmcu-${_swmcu_icon_size}.png"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${_swmcu_icon_size}x${_swmcu_icon_size}/apps"
+            RENAME org.swmcu.swmcu.png)
+    endforeach()
 endif()
 
 # ---------------------------------------------------------------------------
