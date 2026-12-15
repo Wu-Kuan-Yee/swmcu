@@ -1,0 +1,77 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "SWMCU_ENABLE_3D": "ON",
+        "SWMCU_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "desktop",
+      "displayName": "Desktop (Release)",
+      "description": "Optimized desktop build. Set QT_ROOT to your Qt 6.8+ prefix if CMake cannot find Qt.",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{QT_ROOT}"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Desktop (Debug)",
+      "inherits": "desktop",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "no-3d",
+      "displayName": "Desktop without 3D",
+      "description": "Builds the 2D fallback workbench without Qt Quick 3D, for GPUs or platforms without 3D support.",
+      "inherits": "desktop",
+      "cacheVariables": {
+        "SWMCU_ENABLE_3D": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "desktop",
+      "configurePreset": "desktop"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "no-3d",
+      "configurePreset": "no-3d"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "desktop",
+      "configurePreset": "desktop",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
