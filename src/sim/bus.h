@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <QtGlobal>
+
 #include <cstdint>
 
 namespace swmcu::sim {
@@ -38,6 +40,16 @@ public:
     // fetch with read8/read32, but their machines implement these too.
     virtual uint16_t readProgram16(uint32_t byteAddress) = 0;
     virtual uint8_t readProgram8(uint32_t byteAddress) = 0;
+
+    // True when byteAddress can legally hold an instruction on this machine.
+    // Cores should check this at reset and at every instruction fetch and fault
+    // cleanly instead of executing zeros from unmapped memory. The default
+    // implementation keeps simple test buses working; real machines override it.
+    virtual bool isExecutable(uint32_t byteAddress) const
+    {
+        Q_UNUSED(byteAddress);
+        return true;
+    }
 };
 
 } // namespace swmcu::sim

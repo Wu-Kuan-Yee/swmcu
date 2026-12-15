@@ -90,14 +90,13 @@ void configureBoardPins(BoardDef& board, const QStringList& rightIds, const QStr
                         p.bit = d - 8;
                     }
                     p.kind = QStringLiteral("gpio");
-                } else if (id.startsWith(QLatin1Char('A'))) {
-                    const int a = id.mid(1).toInt();
-                    if (a >= 0 && a <= 5) {
-                        p.port = 2; // PORTC
-                        p.bit = a;
-                        p.adcChannel = a;
-                        p.kind = QStringLiteral("analog");
-                    }
+                } else if (id.size() == 2 && id.at(0) == QLatin1Char('A')
+                           && id.at(1) >= QLatin1Char('0') && id.at(1) <= QLatin1Char('5')) {
+                    const int a = id.at(1).digitValue();
+                    p.port = 2; // PORTC
+                    p.bit = a;
+                    p.adcChannel = a;
+                    p.kind = QStringLiteral("analog");
                 }
             }
 
