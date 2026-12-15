@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Info.plist template for swmcu on macOS.
+
+  Wire this file in CMake with:
+      set_target_properties(swmcu PROPERTIES
+          MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in")
+
+  CMake substitutes ${MACOSX_BUNDLE_EXECUTABLE_NAME} and ${PROJECT_VERSION}
+  while generating the bundle; the remaining values are app metadata that is
+  kept in sync with the rest of the packaging tree by hand.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+
+    <key>CFBundleName</key>
+    <string>swmcu</string>
+
+    <key>CFBundleDisplayName</key>
+    <string>swmcu</string>
+
+    <key>CFBundleIdentifier</key>
+    <string>org.swmcu.swmcu</string>
+
+    <key>CFBundleExecutable</key>
+    <string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
+
+    <key>CFBundleVersion</key>
+    <string>${PROJECT_VERSION}</string>
+
+    <key>CFBundleShortVersionString</key>
+    <string>${PROJECT_VERSION}</string>
+
+    <key>CFBundleIconFile</key>
+    <string>swmcu.icns</string>
+
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+
+    <key>CFBundleAllowMixedLocalizations</key>
+    <true/>
+
+    <!-- Qt 6.8 for macOS supports macOS 12 and newer. Raise this if a newer
+         Qt kit or application feature requires a newer deployment target. -->
+    <key>LSMinimumSystemVersion</key>
+    <string>12.0</string>
+
+    <key>NSHighResolutionCapable</key>
+    <true/>
+
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
+
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright (c) 2026 The swmcu Authors</string>
+
+    <!-- Optional "Open With" integration for firmware files. Finder sends the
+         file path as a command-line argument or QFileOpenEvent; the app can
+         ignore it when no matching handler exists. .bin files are intentionally
+         not associated at OS level because registering a generic binary type is
+         too broad for a macOS file handler. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>swmcu firmware project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>org.swmcu.firmware</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Intel HEX firmware image</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>org.swmcu.intelhex</string>
+            </array>
+        </dict>
+    </array>
+
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.swmcu.firmware</string>
+            <key>UTTypeDescription</key>
+            <string>swmcu firmware project</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>swmcu</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.swmcu.intelhex</string>
+            <key>UTTypeDescription</key>
+            <string>Intel HEX firmware image</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>hex</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

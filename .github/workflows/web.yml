@@ -1,0 +1,129 @@
+name: WebAssembly
+
+# Reusable WebAssembly build workflow.
+# Called by release.yml, and runs standalone on workflow_dispatch or on pull
+# requests / main pushes that touch the web packaging files.
+#
+# Uses the Qt 6.8 WebAssembly (single-threaded) kit and Emscripten 3.1.56, which
+# is the Emscripten version Qt 6.8 binary packages are built with.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version override (empty = read from CMakeLists.txt)'
+        required: false
+        type: string
+        default: ''
+      upload_artifact:
+        description: 'Upload the built web bundle as a workflow artifact'
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (empty = read from CMakeLists.txt)'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - 'packaging/web/**'
+      - 'scripts/package-web.sh'
+      - '.github/workflows/web.yml'
+  push:
+    branches: [main, master]
+    paths:
+      - 'packaging/web/**'
+      - 'scripts/package-web.sh'
+      - '.github/workflows/web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: '6.8.3'
+  QT_MODULES: 'qtquick3d qtshadertools'
+  EMSDK_VERSION: '3.1.56'
+
+jobs:
+  wasm:
+    name: WebAssembly bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SWMCU_VERSION: ${{ inputs.version || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build curl
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: 'emsdk-cache'
+
+      - name: Install Qt for WebAssembly
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: wasm
+          arch: wasm_singlethread
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+
+      - name: Build web bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/package-web.sh
+
+      - name: Smoke test the local web server
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 dist/swmcu-web/serve.py --port 8099 >"$RUNNER_TEMP/swmcu-web.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8099/index.html; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          if [[ "$ready" != "1" ]]; then
+            cat "$RUNNER_TEMP/swmcu-web.log" >&2 || true
+            echo "local web server did not start" >&2
+            exit 1
+          fi
+          curl -fsSI http://127.0.0.1:8099/swmcu.wasm > "$RUNNER_TEMP/swmcu-wasm-headers.txt"
+          grep -qi '^content-type: application/wasm' "$RUNNER_TEMP/swmcu-wasm-headers.txt"
+          grep -qi '^cross-origin-opener-policy: same-origin' "$RUNNER_TEMP/swmcu-wasm-headers.txt"
+          grep -qi '^cross-origin-embedder-policy: require-corp' "$RUNNER_TEMP/swmcu-wasm-headers.txt"
+          curl -fsS http://127.0.0.1:8099/index.html | grep -q 'swmcu'
+          echo "WebAssembly bundle smoke test passed."
+
+      - name: Upload web bundle
+        if: success() && inputs.upload_artifact != false
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-bundle
+          path: |
+            dist/swmcu-web/
+            dist/swmcu-*-web.zip
+          if-no-files-found: error
+          retention-days: 14

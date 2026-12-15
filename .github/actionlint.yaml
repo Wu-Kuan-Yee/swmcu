@@ -1,0 +1,5 @@
+# Configuration for actionlint (https://github.com/rhysd/actionlint).
+# The HarmonyOS release job runs on a self-hosted runner with a custom label.
+self-hosted-runner:
+  labels:
+    - harmonyos

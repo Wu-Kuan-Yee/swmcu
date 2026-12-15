@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground (108dp viewport, artwork kept inside the 66dp safe
+  zone). Placeholder swmcu chip motif drawn as a vector drawable so the icon
+  scales to any launcher density without bitmap assets.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Chip package -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M40,38 L68,38 A6,6 0 0 1 74,44 L74,64 A6,6 0 0 1 68,70 L40,70 A6,6 0 0 1 34,64 L34,44 A6,6 0 0 1 40,38 Z" />
+    <!-- Die opening -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M46,47 L62,47 L62,61 L46,61 Z" />
+    <!-- Pins on all four sides -->
+    <path
+        android:strokeColor="#14B8A6"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M34,45 L26,45 M34,54 L26,54 M34,63 L26,63 M74,45 L82,45 M74,54 L82,54 M74,63 L82,63 M45,38 L45,30 M54,38 L54,30 M63,38 L63,30 M45,70 L45,78 M54,70 L54,78 M63,70 L63,78" />
+</vector>

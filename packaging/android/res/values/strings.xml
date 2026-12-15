@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  androiddeployqt fills the %%INSERT_APP_NAME%% placeholder with the Qt target
+  name (swmcu) when the manifest label references @string/app_name.
+-->
+<resources>
+    <string name="app_name" translatable="false"><!-- %%INSERT_APP_NAME%% --></string>
+</resources>

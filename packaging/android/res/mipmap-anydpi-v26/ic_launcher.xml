@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive launcher icon for swmcu. Qt 6.8 supports Android 9 (API 28) and
+  newer, so this anydpi-v26 resource always takes precedence over legacy
+  density-specific PNGs. The artwork is a vector chip motif; replace the
+  drawables with project artwork if desired.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>

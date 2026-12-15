@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for the xcodebuild -exportArchive options plist.
+  scripts/package-ios.sh substitutes the @...@ placeholders and writes a
+  temporary copy for each export.
+
+  Supported export methods (Xcode 15+): development, ad-hoc,
+  app-store-connect, release-testing. For manual signing add a
+  provisioningProfiles dictionary mapping org.swmcu.swmcu to a profile UUID.
+-->
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>@EXPORT_METHOD@</string>
+    <key>teamID</key>
+    <string>@TEAM_ID@</string>
+    <key>signingStyle</key>
+    <string>@SIGNING_STYLE@</string>
+    <key>signingCertificate</key>
+    <string>@SIGNING_CERTIFICATE@</string>
+    <key>destination</key>
+    <string>export</string>
+    <key>stripSwiftSymbols</key>
+    <true/>
+    <key>compileBitcode</key>
+    <false/>
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
+</dict>
+</plist>

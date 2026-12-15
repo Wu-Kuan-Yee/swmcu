@@ -1,0 +1,44 @@
+# Optional Flatpak manifest for swmcu (local development build).
+#
+# Status: optional and untested in this repository. flatpak-builder is not
+# available in the primary development environment, and the manifest assumes
+# that org.kde.Platform//6.8 provides Qt 6.8 with Qt Quick 3D and ShaderTools
+# (set SWMCU_ENABLE_3D=OFF below if Quick3D is not part of your runtime).
+#
+# Build (from the repository root):
+#   flatpak-builder --force-clean --user --install-deps-from=flathub \
+#       --repo=flatpak-repo build-flatpak packaging/linux/flatpak/org.swmcu.swmcu.yml
+#   flatpak --user remote-add --if-not-exists swmcu flatpak-repo
+#   flatpak --user install swmcu org.swmcu.swmcu
+#   flatpak run org.swmcu.swmcu
+#
+# For Flathub distribution replace the local `type: dir` source with a git or
+# archive source and make sure the app-id is verified for the project domain.
+
+app-id: org.swmcu.swmcu
+runtime: org.kde.Platform
+runtime-version: '6.8'
+sdk: org.kde.Sdk
+command: swmcu
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+modules:
+  - name: swmcu
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/app
+      - -DSWMCU_ENABLE_3D=ON
+      - -DSWMCU_BUILD_TESTS=OFF
+    post-install:
+      - install -Dm644 packaging/linux/swmcu.desktop /app/share/applications/org.swmcu.swmcu.desktop
+      - install -Dm644 packaging/linux/org.swmcu.swmcu.metainfo.xml /app/share/metainfo/org.swmcu.swmcu.metainfo.xml
+      - install -Dm644 resources/icons/swmcu-256.png /app/share/icons/hicolor/256x256/apps/org.swmcu.swmcu.png
+      - install -Dm644 resources/icons/swmcu-512.png /app/share/icons/hicolor/512x512/apps/org.swmcu.swmcu.png
+    sources:
+      - type: dir
+        path: ../../..

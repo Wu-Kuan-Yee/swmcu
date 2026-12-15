@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.swmcu.swmcu</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>swmcu</name>
+  <summary>Cross-platform MCU and electronics simulator with a 3D workbench</summary>
+
+  <description>
+    <p>
+      swmcu is a cross-platform microcontroller and electronics simulator with
+      an interactive 3D workbench for desktop, mobile and web platforms. It runs
+      small firmware images on emulated 8-bit and 32-bit cores - ARM Cortex-M,
+      AVR and RISC-V - and exposes memory, registers, peripherals and serial
+      output in a workbench that can be inspected without special hardware.
+    </p>
+    <p>
+      Firmware can be imported from local files, including Intel HEX and raw
+      binary images. Example firmware and project files are bundled with the
+      application. The application is built with Qt 6 and QML and has no hardware
+      requirements beyond a working OpenGL/WebGL stack.
+    </p>
+  </description>
+
+  <url type="homepage">https://swmcu.org</url>
+
+  <launchable type="desktop-id">org.swmcu.swmcu.desktop</launchable>
+  <provides>
+    <binary>swmcu</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+    <category>Electronics</category>
+    <category>Science</category>
+  </categories>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="1.0.0" date="2026-12-15"/>
+  </releases>
+</component>

@@ -1,0 +1,12 @@
+{
+  "license": "MIT",
+  "devDependencies": {
+    "@types/libqohos.so": "file:./src/main/qt"
+  },
+  "author": "The swmcu Authors",
+  "name": "entry",
+  "description": "swmcu HarmonyOS entry module",
+  "main": "",
+  "version": "1.0.0",
+  "dependencies": {}
+}

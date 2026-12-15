@@ -1,0 +1,233 @@
+name: CI
+
+# Desktop build + test matrix, plus best-effort Linux arm64 and FreeBSD jobs.
+# Android and WebAssembly have their own workflows (android.yml, web.yml);
+# release.yml calls them together with desktop packaging.
+#
+# Matrix notes:
+#   * Linux x86_64: Ubuntu 22.04 and 24.04, Qt 6.8.3 from install-qt-action.
+#   * macOS: arm64 runner (macos-14); x86_64 macOS runners are not included.
+#   * Windows: x64 MSVC 2022 kit, Ninja build.
+#   * Linux arm64: uses GitHub's arm64 hosted runner (ubuntu-24.04-arm, public
+#     repositories) and the linux_gcc_arm64 Qt kit. Marked continue-on-error so
+#     it does not block CI where arm64 runners are unavailable; for
+#     self-hosted/emulated arm64 builds, use a qemu/container job on an x86_64
+#     runner or a self-hosted arm64 runner with the same steps.
+#   * FreeBSD: best-effort smoke build in a VM (vmactions/freebsd-vm) using the
+#     system Qt 6 packages; non-blocking.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: '6.8.3'
+  QT_MODULES: 'qtquick3d qtshadertools'
+  CMAKE_BUILD_TYPE: Release
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 (Ubuntu 22.04)
+            os: ubuntu-22.04
+            qt_arch: linux_gcc_64
+            artifact: linux-x86_64-ubuntu22.04
+          - name: Linux x86_64 (Ubuntu 24.04)
+            os: ubuntu-24.04
+            qt_arch: linux_gcc_64
+            artifact: linux-x86_64-ubuntu24.04
+          - name: macOS arm64
+            os: macos-14
+            qt_arch: clang_64
+            artifact: macos-arm64
+          - name: Windows x64 (MSVC 2022)
+            os: windows-2022
+            qt_arch: win64_msvc2022_64
+            artifact: windows-x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libfontconfig1 libfreetype6 \
+            libdbus-1-3 libgl1-mesa-dri xvfb patchelf file binutils
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+
+      - name: Set up MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DSWMCU_ENABLE_3D=ON \
+            -DSWMCU_BUILD_TESTS=ON
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --parallel
+
+      - name: Run tests (Linux, headless X)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            ctest --test-dir build --output-on-failure
+
+      - name: Run tests (macOS / Windows, offscreen)
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          ctest --test-dir build --output-on-failure
+
+      - name: Package smoke artifact (Linux / macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            scripts/package-linux.sh --build-dir build --skip-build --formats tar.gz
+          else
+            scripts/package-macos.sh --build-dir build --skip-build --format zip
+          fi
+
+      - name: Package smoke artifact (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/package-windows.ps1 -BuildDir build -SkipBuild -BuildConfig Release -NoInstaller
+
+      - name: Upload CI package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-${{ matrix.artifact }}
+          path: dist/swmcu-*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-arm64:
+    name: Linux arm64 (best effort)
+    runs-on: ubuntu-24.04-arm
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libfontconfig1 libfreetype6 \
+            libdbus-1-3 libgl1-mesa-dri xvfb patchelf file binutils
+
+      - name: Install Qt ${{ env.QT_VERSION }} (arm64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          target: desktop
+          arch: linux_gcc_arm64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+
+      - name: Configure, build and test
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DSWMCU_ENABLE_3D=ON \
+            -DSWMCU_BUILD_TESTS=ON
+          cmake --build build --parallel
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            ctest --test-dir build --output-on-failure
+
+      - name: Package tar.gz
+        shell: bash
+        run: scripts/package-linux.sh --build-dir build --skip-build --formats tar.gz
+
+      - name: Upload arm64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-linux-arm64
+          path: dist/swmcu-*
+          if-no-files-found: error
+          retention-days: 7
+
+  freebsd:
+    name: FreeBSD (best effort)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and test on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: |
+            pkg install -y cmake ninja pkgconf qt6-base qt6-declarative qt6-quick3d mesa-libs
+          run: |
+            set -e
+            cmake -S . -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_PREFIX_PATH=/usr/local \
+              -DSWMCU_ENABLE_3D=ON \
+              -DSWMCU_BUILD_TESTS=ON
+            cmake --build build --parallel
+            QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the swmcu launch screen and adaptive icon background. -->
+    <color name="ic_launcher_background">#0F172A</color>
+    <color name="start_window_background">#0F172A</color>
+</resources>

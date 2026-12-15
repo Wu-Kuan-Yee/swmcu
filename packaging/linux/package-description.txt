@@ -1,0 +1,10 @@
+swmcu is a cross-platform microcontroller and electronics simulator with an
+interactive 3D workbench for desktop, mobile and web platforms. It runs small
+firmware images on emulated 8-bit and 32-bit cores - ARM Cortex-M, AVR and
+RISC-V - and exposes memory, registers, peripherals and serial output in an
+interactive Qt Quick workbench.
+
+Firmware can be imported from local files, including Intel HEX and raw binary
+images, and example firmware and project files are bundled with the
+application. The application is built with Qt 6 and QML and has no hardware
+requirements beyond a Qt 6.8+ runtime and a working OpenGL/WebGL stack.

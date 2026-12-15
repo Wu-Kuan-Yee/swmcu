@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Monochrome layer for themed launcher icons (Android 13+). Single-colour
+  alpha mask: chip package with a cut-out die (evenOdd) and the pin strokes.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M40,38 L68,38 A6,6 0 0 1 74,44 L74,64 A6,6 0 0 1 68,70 L40,70 A6,6 0 0 1 34,64 L34,44 A6,6 0 0 1 40,38 Z M46,47 L62,47 L62,61 L46,61 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M34,45 L26,45 M34,54 L26,54 M34,63 L26,63 M74,45 L82,45 M74,54 L82,54 M74,63 L82,63 M45,38 L45,30 M54,38 L54,30 M63,38 L63,30 M45,70 L45,78 M54,70 L54,78 M63,70 L63,78" />
+</vector>

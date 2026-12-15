@@ -1,0 +1,11 @@
+{
+  "modelVersion": "5.0.0",
+  "license": "MIT",
+  "devDependencies": {},
+  "author": "The swmcu Authors",
+  "name": "swmcu",
+  "description": "swmcu MCU simulator and firmware workbench",
+  "main": "",
+  "version": "1.0.0",
+  "dependencies": {}
+}

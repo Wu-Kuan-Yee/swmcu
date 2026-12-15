@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=swmcu
+GenericName=MCU & Electronics Simulator
+Comment=Cross-platform MCU and electronics simulator with a 3D workbench
+Exec=swmcu %F
+TryExec=swmcu
+Icon=org.swmcu.swmcu
+Terminal=false
+Categories=Development;Electronics;Science;
+Keywords=MCU;microcontroller;simulator;firmware;embedded;ARM;AVR;RISC-V;
+StartupNotify=true
+StartupWMClass=swmcu
+MimeType=application/x-swmcu;

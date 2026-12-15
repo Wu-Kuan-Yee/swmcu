@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="swmcu — cross-platform MCU and electronics simulator with a 3D workbench, running in the browser via WebAssembly." />
+    <title>swmcu — MCU &amp; Electronics Simulator</title>
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f172a;
+        --bg-soft: #111c33;
+        --line: rgba(148, 163, 184, 0.25);
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #14b8a6;
+        --danger: #f87171;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+          Arial, "Noto Sans", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #screen {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: none;
+      }
+
+      #screen.is-visible {
+        display: block;
+      }
+
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background:
+          radial-gradient(circle at 50% 35%, rgba(20, 184, 166, 0.14), transparent 55%),
+          var(--bg);
+      }
+
+      #loader.is-hidden {
+        display: none;
+      }
+
+      .card {
+        width: min(420px, 100%);
+        padding: 32px 28px 26px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgba(17, 28, 51, 0.86);
+        backdrop-filter: blur(8px);
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(2, 6, 23, 0.55);
+      }
+
+      .logo {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 14px;
+        display: block;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+
+      .subtitle {
+        margin: 6px 0 22px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        min-height: 24px;
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(148, 163, 184, 0.35);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+        flex: none;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .progress {
+        width: 100%;
+        height: 4px;
+        margin-top: 16px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.2);
+        overflow: hidden;
+      }
+
+      .progress > span {
+        display: block;
+        width: 35%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent);
+        animation: slide 1.4s ease-in-out infinite;
+      }
+
+      @keyframes slide {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(300%);
+        }
+      }
+
+      .hint {
+        margin: 18px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      .error {
+        display: none;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid rgba(248, 113, 113, 0.45);
+        border-radius: 10px;
+        background: rgba(248, 113, 113, 0.1);
+        color: #fecaca;
+        font-size: 13px;
+        text-align: left;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .error.is-visible {
+        display: block;
+      }
+
+      .actions {
+        margin-top: 16px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        border-color: var(--accent);
+        color: #ccfbf1;
+      }
+
+      .noscript {
+        margin-top: 16px;
+        color: var(--danger);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loader">
+      <div class="card">
+        <svg class="logo" viewBox="0 0 108 108" role="img" aria-label="swmcu">
+          <rect x="2" y="2" width="104" height="104" rx="24" fill="#111c33" stroke="rgba(148,163,184,0.35)" />
+          <path
+            d="M40 38h28a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6V44a6 6 0 0 1 6-6z"
+            fill="#14b8a6"
+          />
+          <path d="M46 47h16v14H46z" fill="#0f172a" />
+          <path
+            d="M34 45h-8M34 54h-8M34 63h-8M74 45h8M74 54h8M74 63h8M45 38v-8M54 38v-8M63 38v-8M45 70v8M54 70v8M63 70v8"
+            fill="none"
+            stroke="#14b8a6"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </svg>
+        <h1>swmcu</h1>
+        <p class="subtitle">MCU &amp; Electronics Simulator · 3D Workbench</p>
+
+        <div class="status" id="status">
+          <span class="spinner" id="spinner" aria-hidden="true"></span>
+          <span id="status-text">Downloading WebAssembly application…</span>
+        </div>
+        <div class="progress" id="progress" aria-hidden="true"><span></span></div>
+        <div class="error" id="error" role="alert"></div>
+        <div class="actions" id="actions" hidden>
+          <button type="button" id="reload">Reload</button>
+        </div>
+
+        <p class="hint" id="hint">
+          The first load downloads the WebAssembly application. A desktop browser with WebGL 2
+          (Chrome, Edge, Firefox or Safari) is recommended.
+        </p>
+        <noscript>
+          <p class="noscript">JavaScript is required to run swmcu in the browser.</p>
+        </noscript>
+      </div>
+    </div>
+
+    <!-- Qt application surface: Qt sees this element as a QScreen. -->
+    <div id="screen" tabindex="0" aria-label="swmcu application"></div>
+
+    <script src="@APPNAME@.js"></script>
+    <script src="qtloader.js"></script>
+    <script>
+      (function () {
+        "use strict";
+
+        var loader = document.getElementById("loader");
+        var screen = document.getElementById("screen");
+        var statusText = document.getElementById("status-text");
+        var spinner = document.getElementById("spinner");
+        var progress = document.getElementById("progress");
+        var errorBox = document.getElementById("error");
+        var actions = document.getElementById("actions");
+        var reload = document.getElementById("reload");
+        var hint = document.getElementById("hint");
+
+        reload.addEventListener("click", function () {
+          window.location.reload();
+        });
+
+        function showLoader() {
+          loader.classList.remove("is-hidden");
+          screen.classList.remove("is-visible");
+        }
+
+        function showApplication() {
+          loader.classList.add("is-hidden");
+          screen.classList.add("is-visible");
+          screen.focus({ preventScroll: true });
+        }
+
+        function showError(message) {
+          spinner.hidden = true;
+          progress.hidden = true;
+          statusText.textContent = "Unable to start swmcu";
+          hint.hidden = true;
+          errorBox.textContent = message;
+          errorBox.classList.add("is-visible");
+          actions.hidden = false;
+        }
+
+        async function start() {
+          try {
+            showLoader();
+            if (typeof window.qtLoad !== "function") {
+              throw new Error("qtloader.js was not loaded. Serve this directory over HTTP(S) and reload.");
+            }
+            var entryName = "@APPEXPORTNAME@";
+            var entryFunction = window[entryName];
+            if (typeof entryFunction !== "function") {
+              throw new Error("WebAssembly entry function '" + entryName + "' is missing. Rebuild the web bundle.");
+            }
+
+            await window.qtLoad({
+              qt: {
+                containerElements: [screen],
+                entryFunction: entryFunction,
+                onLoaded: function () {
+                  showApplication();
+                },
+                onExit: function (exitData) {
+                  var detail = "";
+                  if (exitData && exitData.code !== undefined) {
+                    detail += " (exit code " + exitData.code + ")";
+                  }
+                  if (exitData && exitData.text) {
+                    detail += ": " + exitData.text;
+                  }
+                  showError("The application stopped" + detail + ".");
+                },
+                @PRELOAD@
+              },
+            });
+          } catch (error) {
+            console.error(error);
+            showError(error && error.message ? error.message : String(error));
+          }
+        }
+
+        window.addEventListener("error", function (event) {
+          if (event && event.message && !errorBox.classList.contains("is-visible")) {
+            console.error(event.message);
+          }
+        });
+
+        window.addEventListener("unhandledrejection", function (event) {
+          console.error(event.reason);
+        });
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", start);
+        } else {
+          start();
+        }
+      })();
+    </script>
+  </body>
+</html>
