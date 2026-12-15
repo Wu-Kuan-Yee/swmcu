@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "name": "GD32 Blinky Lab",
+  "board": "gd32vf103-longan",
+  "firmware": {
+    "builtin": "gd32-blinky"
+  },
+  "components": [
+    {
+      "id": "mcu",
+      "partId": "gd32vf103-longan",
+      "x": -3.2,
+      "z": -0.4,
+      "rotation": 0.0,
+      "board": true
+    },
+    {
+      "id": "res",
+      "partId": "resistor",
+      "x": 3.1,
+      "z": -0.5,
+      "rotation": 0.0,
+      "props": {
+        "resistance": "330"
+      }
+    },
+    {
+      "id": "led",
+      "partId": "led",
+      "x": 5.5,
+      "z": -0.5,
+      "rotation": 0.0,
+      "props": {
+        "color": "red"
+      }
+    },
+    {
+      "id": "btn",
+      "partId": "button",
+      "x": 3.2,
+      "z": -2.95,
+      "rotation": 0.0
+    },
+    {
+      "id": "buzzer",
+      "partId": "buzzer",
+      "x": 3.6,
+      "z": 1.9,
+      "rotation": 0.0
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "fromComponent": "mcu",
+      "fromPin": "PA5",
+      "toComponent": "res",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w2",
+      "fromComponent": "res",
+      "fromPin": "B",
+      "toComponent": "led",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w3",
+      "fromComponent": "led",
+      "fromPin": "K",
+      "toComponent": "mcu",
+      "toPin": "GND2",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w4",
+      "fromComponent": "mcu",
+      "fromPin": "PA0",
+      "toComponent": "btn",
+      "toPin": "A",
+      "color": "#f59e0b",
+      "soldered": false
+    },
+    {
+      "id": "w5",
+      "fromComponent": "btn",
+      "fromPin": "B",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w6",
+      "fromComponent": "mcu",
+      "fromPin": "PB8",
+      "toComponent": "buzzer",
+      "toPin": "+",
+      "color": "#a855f7",
+      "soldered": false
+    },
+    {
+      "id": "w7",
+      "fromComponent": "buzzer",
+      "fromPin": "-",
+      "toComponent": "mcu",
+      "toPin": "GND2",
+      "color": "#e2e8f0",
+      "soldered": false
+    }
+  ]
+}

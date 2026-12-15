@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "name": "Pico Blinky Lab",
+  "board": "rp2040-pico",
+  "firmware": {
+    "builtin": "pico-blinky"
+  },
+  "components": [
+    {
+      "id": "mcu",
+      "partId": "rp2040-pico",
+      "x": -3.2,
+      "z": -0.4,
+      "rotation": 0.0,
+      "board": true
+    },
+    {
+      "id": "res",
+      "partId": "resistor",
+      "x": 3.0,
+      "z": -1.6,
+      "rotation": 0.0,
+      "props": {
+        "resistance": "330"
+      }
+    },
+    {
+      "id": "led",
+      "partId": "led",
+      "x": 5.4,
+      "z": -1.6,
+      "rotation": 0.0,
+      "props": {
+        "color": "green"
+      }
+    },
+    {
+      "id": "btn",
+      "partId": "button",
+      "x": 3.0,
+      "z": -3.0,
+      "rotation": 0.0
+    },
+    {
+      "id": "pot",
+      "partId": "potentiometer",
+      "x": 5.9,
+      "z": -2.5,
+      "rotation": 0.0,
+      "props": {
+        "value": 0.5
+      }
+    },
+    {
+      "id": "buzzer",
+      "partId": "buzzer",
+      "x": 3.4,
+      "z": 1.9,
+      "rotation": 0.0
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "fromComponent": "mcu",
+      "fromPin": "GP15",
+      "toComponent": "res",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w2",
+      "fromComponent": "res",
+      "fromPin": "B",
+      "toComponent": "led",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w3",
+      "fromComponent": "led",
+      "fromPin": "K",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w4",
+      "fromComponent": "mcu",
+      "fromPin": "GP14",
+      "toComponent": "btn",
+      "toPin": "A",
+      "color": "#f59e0b",
+      "soldered": false
+    },
+    {
+      "id": "w5",
+      "fromComponent": "btn",
+      "fromPin": "B",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w6",
+      "fromComponent": "mcu",
+      "fromPin": "3V3",
+      "toComponent": "pot",
+      "toPin": "VCC",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w7",
+      "fromComponent": "mcu",
+      "fromPin": "GP26",
+      "toComponent": "pot",
+      "toPin": "SIG",
+      "color": "#14b8a6",
+      "soldered": false
+    },
+    {
+      "id": "w8",
+      "fromComponent": "pot",
+      "fromPin": "GND",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w9",
+      "fromComponent": "mcu",
+      "fromPin": "GP13",
+      "toComponent": "buzzer",
+      "toPin": "+",
+      "color": "#a855f7",
+      "soldered": false
+    },
+    {
+      "id": "w10",
+      "fromComponent": "buzzer",
+      "fromPin": "-",
+      "toComponent": "mcu",
+      "toPin": "GND2",
+      "color": "#e2e8f0",
+      "soldered": false
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "examples": [
+    {
+      "id": "stm32-blinky",
+      "name": "STM32 Blinky Lab",
+      "nameKey": "example.stm32-blinky.name",
+      "descKey": "example.stm32-blinky.desc",
+      "board": "stm32f103-bluepill",
+      "firmware": "stm32-blinky",
+      "file": "stm32-blinky.swmcu"
+    },
+    {
+      "id": "uno-counter",
+      "name": "Arduino Counter Lab",
+      "nameKey": "example.uno-counter.name",
+      "descKey": "example.uno-counter.desc",
+      "board": "arduino-uno",
+      "firmware": "uno-counter",
+      "file": "uno-counter.swmcu"
+    },
+    {
+      "id": "gd32-blinky",
+      "name": "GD32 Blinky Lab",
+      "nameKey": "example.gd32-blinky.name",
+      "descKey": "example.gd32-blinky.desc",
+      "board": "gd32vf103-longan",
+      "firmware": "gd32-blinky",
+      "file": "gd32-blinky.swmcu"
+    },
+    {
+      "id": "pico-blinky",
+      "name": "Pico Blinky Lab",
+      "nameKey": "example.pico-blinky.name",
+      "descKey": "example.pico-blinky.desc",
+      "board": "rp2040-pico",
+      "firmware": "pico-blinky",
+      "file": "pico-blinky.swmcu"
+    }
+  ]
+}

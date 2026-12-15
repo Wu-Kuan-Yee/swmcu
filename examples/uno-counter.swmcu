@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "name": "Arduino Counter Lab",
+  "board": "arduino-uno",
+  "firmware": {
+    "builtin": "uno-counter"
+  },
+  "components": [
+    {
+      "id": "mcu",
+      "partId": "arduino-uno",
+      "x": -2.6,
+      "z": -0.6,
+      "rotation": 0.0,
+      "board": true
+    },
+    {
+      "id": "res",
+      "partId": "resistor",
+      "x": 3.6,
+      "z": 0.4,
+      "rotation": 0.0,
+      "props": {
+        "resistance": "330"
+      }
+    },
+    {
+      "id": "led",
+      "partId": "led",
+      "x": 6.0,
+      "z": 0.4,
+      "rotation": 0.0,
+      "props": {
+        "color": "amber"
+      }
+    },
+    {
+      "id": "btn",
+      "partId": "button",
+      "x": 3.6,
+      "z": -2.9,
+      "rotation": 0.0
+    },
+    {
+      "id": "buzzer",
+      "partId": "buzzer",
+      "x": 3.9,
+      "z": 1.9,
+      "rotation": 0.0
+    },
+    {
+      "id": "pot",
+      "partId": "potentiometer",
+      "x": -9.0,
+      "z": -1.6,
+      "rotation": 0.0,
+      "props": {
+        "value": 0.5
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "fromComponent": "mcu",
+      "fromPin": "D9",
+      "toComponent": "res",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w2",
+      "fromComponent": "res",
+      "fromPin": "B",
+      "toComponent": "led",
+      "toPin": "A",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w3",
+      "fromComponent": "led",
+      "fromPin": "K",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w4",
+      "fromComponent": "mcu",
+      "fromPin": "D2",
+      "toComponent": "btn",
+      "toPin": "A",
+      "color": "#f59e0b",
+      "soldered": false
+    },
+    {
+      "id": "w5",
+      "fromComponent": "btn",
+      "fromPin": "B",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w6",
+      "fromComponent": "mcu",
+      "fromPin": "D8",
+      "toComponent": "buzzer",
+      "toPin": "+",
+      "color": "#a855f7",
+      "soldered": false
+    },
+    {
+      "id": "w7",
+      "fromComponent": "buzzer",
+      "fromPin": "-",
+      "toComponent": "mcu",
+      "toPin": "GND1",
+      "color": "#e2e8f0",
+      "soldered": false
+    },
+    {
+      "id": "w8",
+      "fromComponent": "mcu",
+      "fromPin": "3V3",
+      "toComponent": "pot",
+      "toPin": "VCC",
+      "color": "#ef4444",
+      "soldered": false
+    },
+    {
+      "id": "w9",
+      "fromComponent": "mcu",
+      "fromPin": "A0",
+      "toComponent": "pot",
+      "toPin": "SIG",
+      "color": "#14b8a6",
+      "soldered": false
+    },
+    {
+      "id": "w10",
+      "fromComponent": "pot",
+      "fromPin": "GND",
+      "toComponent": "mcu",
+      "toPin": "GND2",
+      "color": "#e2e8f0",
+      "soldered": false
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "firmwares": [
+    {
+      "id": "stm32-blinky",
+      "nameKey": "fw.stm32-blinky.name",
+      "descKey": "fw.stm32-blinky.desc",
+      "board": "stm32f103-bluepill",
+      "project": "stm32-blinky",
+      "format": "HEX",
+      "file": "demos/stm32-blinky/firmware.hex"
+    },
+    {
+      "id": "uno-counter",
+      "nameKey": "fw.uno-counter.name",
+      "descKey": "fw.uno-counter.desc",
+      "board": "arduino-uno",
+      "project": "uno-counter",
+      "format": "HEX",
+      "file": "demos/uno-counter/firmware.hex"
+    },
+    {
+      "id": "gd32-blinky",
+      "nameKey": "fw.gd32-blinky.name",
+      "descKey": "fw.gd32-blinky.desc",
+      "board": "gd32vf103-longan",
+      "project": "gd32-blinky",
+      "format": "HEX",
+      "file": "demos/gd32-blinky/firmware.hex"
+    },
+    {
+      "id": "pico-blinky",
+      "nameKey": "fw.pico-blinky.name",
+      "descKey": "fw.pico-blinky.desc",
+      "board": "rp2040-pico",
+      "project": "pico-blinky",
+      "format": "HEX",
+      "file": "demos/pico-blinky/firmware.hex"
+    }
+  ]
+}
