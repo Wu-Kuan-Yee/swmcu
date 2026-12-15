@@ -96,6 +96,13 @@ simulator with a 3D workbench, real firmware execution, responsive layout,
   Android, iOS/iPadOS, HarmonyOS NEXT and WebAssembly; app icons, manifests,
   entitlements, launch screen, desktop entry, AppStream metadata, Flatpak
   manifest, NSIS script and web shell/server.
+- **Built and verified packaging outputs** on the development host with Qt
+  6.8.3: a debug Android arm64-v8a APK with Quick3D (manifest badging and
+  `apksigner` verified), an iOS arm64 device app with 3D packaged as unsigned
+  `.ipa`/`.zip`, an iOS simulator x86_64 build, and a macOS deployment package.
+  The Android manifest no longer references Qt's removed `NormalTheme`; the iOS
+  script gained a Ninja build path, platform metadata injection and unsigned
+  IPA output.
 - **GitHub Actions** workflows for desktop builds/tests, Android, WebAssembly,
   release packaging and gated iOS/HarmonyOS jobs.
 - **Documentation**: README, building guide, packaging guide, platform matrix,
@@ -119,5 +126,6 @@ simulator with a 3D workbench, real firmware execution, responsive layout,
 - Firmware runs from flash with polled peripherals; RTOS-level timing and DMA
   are not modelled.
 - Store-ready APK/IPA/HAP/WebAssembly bundles require the corresponding Qt kit,
-  SDK and signing credentials; packaging sources and CI are provided and
-  validated as far as local toolchains allow (see `docs/PACKAGING.md`).
+  SDK and signing credentials; debug Android APK and unsigned iOS device
+  `.ipa`/`.zip` were built locally, while signed store packages, HarmonyOS
+  `.hap` and WebAssembly remain CI/target-SDK outputs (see `docs/PACKAGING.md`).

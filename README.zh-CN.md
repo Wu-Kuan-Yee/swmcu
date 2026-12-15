@@ -74,7 +74,7 @@ python3 packaging/validate.py
 
 测试覆盖：ARM/AVR/RISC-V 指令与标志、四套固件解析（HEX/BIN/ELF/UF2）、四个内置实验在真实 `Machine` 上的端到端运行（启动横幅、LED、按键/蜂鸣器、电位器/ADC、波形、故障）、硬件目录与 32 语言键集/占位符一致性。
 
-本机验证包括：macOS 原生构建与全部测试通过；工作台、固件中心、监控、库、设置、帮助页面及明暗/移动端布局的截图与交互检查；2D 降级构建；打包元数据与脚本检查（macOS 部署+签名+zip、iOS 资源/清单、Android 清单 aapt2、Web 本地服务器等）。**未在本机构建**：APK/IPA/HAP/WebAssembly 实际安装包、DMG、MSI、AppImage、DEB/RPM——这些需要对应的 Qt 套件、SDK 与签名凭据，仓库已提供完整脚本、模板与 CI 流程；逐项验证状态见 [docs/PACKAGING.md](docs/PACKAGING.md)。
+本机验证包括：macOS 原生构建与全部测试通过；工作台、固件中心、监控、库、设置、帮助页面及明暗/移动端布局的截图与交互检查；2D 降级构建；打包元数据与脚本检查。在本地补充 Qt 6.8.3 套件后，已实际构建出：**Android 调试 APK**（arm64-v8a + Quick3D，35 MB，`aapt2` 清单与 `apksigner` 验签通过）、**iOS arm64 设备应用**（含 3D，打包为未签名 `.ipa` 与 `.zip`，各 22 MB，需 Apple 签名与描述文件后方可安装到真机）、**iOS 模拟器 x86_64 构建包**，以及可在本机运行的 macOS `.app` 与部署包。**仍需目标环境**：已签名的 Android 发布包/AAB、已签名 IPA、HarmonyOS `.hap`、WebAssembly 包，以及 DMG、MSI、AppImage、DEB/RPM；此外未连接真机/模拟器实机运行移动端应用（无 AVD 系统镜像；Qt 6.8 的 iOS 模拟器库为 x86_64，Apple Silicon 需配合 universal 运行时的 Rosetta 模式）。逐项验证状态见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 
 ## 已知限制
 
@@ -83,6 +83,7 @@ python3 packaging/validate.py
 - 电路求解为行为级，不计算电流、阻抗、线阻与热效应。
 - 自定义开发板需在 `src/model/catalog.cpp` 中扩展；目录目前固定 4 块板与 11 种元件。
 - 3D 工作台需要 OpenGL ES 3 / Metal / D3D11 / WebGL2 级图形能力；受限平台请使用 2D 降级模式。
+- 移动端产物：本机已产出调试 Android APK 与未签名 iOS `.ipa`/`.zip`（位于 `dist/`，不纳入 Git）；应用商店签名包、HarmonyOS `.hap` 与 WebAssembly 需对应 Qt 套件、签名凭据与 CI 环境生成。iOS 模拟器 x86_64 包需 universal 运行时（Rosetta）；尚未在真机/模拟器上实际运行移动端应用。
 
 ## 许可与致谢
 

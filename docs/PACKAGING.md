@@ -36,8 +36,8 @@ profiles.
 | Windows | `scripts/package-windows.ps1` | `swmcu-<v>-windows-<arch>.zip`, optional `-setup.exe` | Qt for Windows kit, `windeployqt`, optional NSIS `makensis` | Scripts validated for syntax; build needs Windows Qt kit |
 | Linux | `scripts/package-linux.sh` | `.tar.gz`, `.AppImage`, `.deb`, `.rpm` | Qt for Linux kit, `linuxdeploy` + Qt plugin, `cpack` + `dpkg-dev`/`rpmbuild` | CPack layout validated; full run needs a Linux Qt kit + tools |
 | BSD / illumos | build from source; see [packaging/bsd/README.md](../packaging/bsd/README.md) | Distribution packages | System Qt 6.8+ | Not built |
-| Android | `scripts/package-android.sh` | debug APK; optional signed release APK/AAB | Qt for Android kit, Android SDK/NDK, JDK 17, Gradle | Resources validated with `aapt2`; APK needs a Qt for Android kit |
-| iOS / iPadOS | `scripts/package-ios.sh` | signed `.ipa`, unsigned device `.zip`, simulator `.zip` | Qt for iOS kit + host Qt, Xcode, signing for device installs | Plist/launch screen/assets/actool validated; archive/export needs Xcode + signing |
+| Android | `scripts/package-android.sh` | debug APK; optional signed release APK/AAB | Qt for Android kit, Android SDK/NDK, JDK 17, Gradle | Debug APK built and signature-verified locally with Qt 6.8.3 + Quick3D; release signing/AAB left to CI |
+| iOS / iPadOS | `scripts/package-ios.sh` | signed `.ipa`, unsigned device `.ipa`/`.zip`, simulator `.zip` | Qt for iOS kit + host Qt, Xcode, signing for device installs | Device app built for arm64 with Qt 6.8.3 + Quick3D; unsigned `.ipa`/`.zip` produced; signed IPA and simulator launch need Apple signing / universal runtime |
 | HarmonyOS NEXT | `scripts/package-harmony.sh` | `swmcu-<v>-harmony-<debug\|release>-<signed\|unsigned>.hap` | Qt for HarmonyOS 6.12+ kit, OpenHarmony SDK, `hvigorw` | Template/tool layout validated; best-effort/untested |
 | Web | `scripts/package-web.sh` | `dist/swmcu-web/` + `swmcu-<v>-web.zip` | Qt for WebAssembly kit, Emscripten 3.1.56 | `serve.py`/shell validated; bundle needs a Qt wasm kit |
 
@@ -269,8 +269,10 @@ template and keeps the `package="org.qtproject.example"` literal that
 `androiddeployqt` rewrites to `QT_ANDROID_PACKAGE_NAME`, the `-- %%INSERT_*%% --`
 placeholders (`APP_LIB_NAME`, version code/name), `<!-- %%INSERT_PERMISSIONS -->`
 and `<!-- %%INSERT_FEATURES -->`, Qt's `QtApplication`/`QtActivity`, the
-`NormalTheme` style, and the `androidx.core.content.FileProvider` with
-`qtprovider_paths`. Below Qt's template, `build.gradle`, `styles.xml`,
+`androidx.core.content.FileProvider` with `qtprovider_paths`. Qt 6.8's template
+defines no `NormalTheme`, so the manifest intentionally sets no `android:theme`
+(an earlier `@style/NormalTheme` reference caused resource linking to fail with
+modern Android SDKs and was removed). Below Qt's template, `build.gradle`,
 `libs.xml` and Qt's Java sources remain as shipped by the kit; `gradle.properties`,
 `local.properties` and `gradlew` are generated in `build-android/android-build/`.
 
@@ -389,21 +391,35 @@ export QT_IOS_PATH=/path/to/Qt/6.8.3/ios
 export QT_HOST_PATH=/path/to/Qt/6.8.3/macos   # optional; auto-detected sibling
 
 scripts/package-ios.sh --simulator             # simulator .app zipped
-scripts/package-ios.sh                         # unsigned device build (.zip)
+scripts/package-ios.sh --simulator --ninja     # same, built with Ninja
+scripts/package-ios.sh                         # unsigned device build (.zip + .ipa)
+scripts/package-ios.sh --ninja --unsigned      # same, built with Ninja
 TEAM_ID=ABCDE12345 scripts/package-ios.sh      # signed archive + IPA export
 scripts/package-ios.sh --export-method app-store-connect
 scripts/package-ios.sh --export-method ad-hoc
 scripts/package-ios.sh --archive dist/swmcu-1.0.0-ios.xcarchive
 ```
 
-- **Simulator**: configures with `-DQT_APPLE_SDK=iphonesimulator` and builds
-  with `xcodebuild build`; produces
-  `dist/swmcu-<v>-ios-simulator-<arch>.zip`. Run it by opening the `.app` in
-  Xcode's Simulator or `xcrun simctl install booted <app>`.
+- **Simulator**: configures with `-DQT_APPLE_SDK=iphonesimulator` and
+  `-DCMAKE_OSX_SYSROOT=iphonesimulator`; the default architecture is the host
+  architecture and `SWMCU_IOS_SIM_ARCH` can override it. With the default Xcode
+  generator it builds with `xcodebuild build`; with `--ninja` (or
+  `SWMCU_IOS_GENERATOR=Ninja`) it builds with CMake/Ninja, injects the platform
+  metadata iOS expects, compiles the icon catalog with `actool` and ad-hoc
+  signs the bundle. Output: `dist/swmcu-<v>-ios-simulator-<arch>.zip`. Run it
+  by opening the `.app` in Xcode's Simulator or `xcrun simctl install booted
+  <app>`. Qt 6.8's iOS simulator libraries are `x86_64`; on Apple Silicon run
+  the Simulator under Rosetta with the universal iOS platform component (see
+  Requirements).
 - **Unsigned device**: when `TEAM_ID` is empty (or `--unsigned`), configures for
-  `iphoneos` and builds with `CODE_SIGNING_ALLOWED=NO`; produces
-  `dist/swmcu-<v>-ios-arm64-unsigned.zip`. It is not installable on a device
-  until signed.
+  `iphoneos` and builds with `CODE_SIGNING_ALLOWED=NO` (Xcode generator) or
+  `--ninja`; produces `dist/swmcu-<v>-ios-arm64-unsigned.zip` and
+  `dist/swmcu-<v>-ios-arm64-unsigned.ipa` (`Payload/swmcu.app`). The Ninja path
+  also injects `MinimumOSVersion`, `UIDeviceFamily`,
+  `CFBundleSupportedPlatforms`, `DTPlatformName` and `DTSDKName`, compiles the
+  icon catalog and copies `LaunchScreen.storyboard`. It is not installable on a
+  device until signed with a development/distribution identity and a matching
+  provisioning profile (`codesign` + `xcodebuild -exportArchive`).
 - **Signed device**: configures `iphoneos`, runs `xcodebuild archive` into a
   temporary `.xcarchive` (automatic signing with `-allowProvisioningUpdates` and
   `DEVELOPMENT_TEAM=$TEAM_ID`, or manual signing with
@@ -415,6 +431,10 @@ scripts/package-ios.sh --archive dist/swmcu-1.0.0-ios.xcarchive
   (Xcode 15+; use `app-store` on older Xcode), `release-testing`. Uploading to
   App Store Connect is left to Xcode Organizer, Transporter or your
   `xcrun altool`/App Store Connect API workflow.
+- `--ninja` (`SWMCU_IOS_GENERATOR=Ninja`) is supported for simulator and
+  unsigned device builds. It avoids generating an Xcode project and is useful
+  in headless/CI environments where Xcode's DerivedData directory is not
+  writable. Signed archives still require the Xcode generator.
 - If the Xcode build did not compile `Assets.xcassets`, the script falls back to
   `xcrun actool` with `packaging/ios/Assets.xcassets` (or a copy filled from
   `resources/icons/swmcu-1024.png`, or an upscaled `swmcu-512.png`), merges the
@@ -676,6 +696,18 @@ hygiene (no host-specific paths or user names).
 
 ### Validated locally in the development environment
 
+Real artifacts built on the development host with Qt 6.8.3 kits (installed
+outside the repository for validation) are listed first. Paths are relative to
+the build output directory `dist/`, which is git-ignored.
+
+| Artifact | How it was built and verified |
+| --- | --- |
+| **Android debug APK** (`swmcu-1.0.0-android-arm64-v8a-debug.apk`, 35 MB) | `scripts/package-android.sh --debug` with Qt 6.8.3 `android_arm64_v8a` + `qtquick3d`/`qtshadertools`, Android SDK platform 36, build-tools 36.0.0, NDK 27.0.12077973 and JDK 21. The APK contains `libswmcu_arm64-v8a.so`, Qt 6.8.3 Core/Gui/Qml/Quick/QuickControls2/Quick3D libraries and the embedded QML module; `aapt2 dump badging` reports `org.swmcu.swmcu`, versionName `1.0.0`, native-code `arm64-v8a`, launchable `org.qtproject.qt.android.bindings.QtActivity`; `apksigner verify` passes. The Android manifest's obsolete `@style/NormalTheme` reference was removed after resource linking failed on the Qt 6.8.3 template. Not launched here: no Android emulator/AVD system image is installed. |
+| **iOS arm64 device app + unsigned IPA/ZIP** (`swmcu-1.0.0-ios-arm64-unsigned.ipa`, `.zip`, 22 MB each) | `scripts/package-ios.sh --ninja --unsigned` with Qt 6.8.3 iOS + Quick3D + Qt 6.8.3 macOS host. Built a statically linked arm64 iOS device app (`LC_BUILD_VERSION platform 2`, minimum iOS 16.0) with the full 3D workbench, compiled `Assets.xcassets` to `Assets.car` + icons, compiled `LaunchScreen.storyboard`, injected platform metadata, and produced both a `.zip` and a `Payload/swmcu.app` unsigned `.ipa` (`org.swmcu.swmcu`, version 1.0.0). Unsigned/unprovisioned: requires an Apple development/distribution identity and provisioning profile before device installation or App Store upload. No physical device was available for installation. |
+| **iOS simulator x86_64 app** (`swmcu-1.0.0-ios-simulator-x86_64.zip`, 25 MB) | `scripts/package-ios.sh --simulator --ninja` with `SWMCU_IOS_SIM_ARCH=x86_64`, Qt 6.8.3 iOS + Quick3D, Ninja generator and ad-hoc signing. Qt 6.8 iOS simulator libraries are x86_64 only; on Apple Silicon, Xcode 26+ requires the universal iOS platform runtime (`xcodebuild -downloadPlatform iOS -architectureVariant universal`) to run x86_64 simulator apps under Rosetta. The default arm64-only simulator runtime in this environment rejected the x86_64 binary at install (`Failed to find matching arch`), so simulator launch was not verified. |
+| **macOS deployment package** (`swmcu-1.0.0-macos-arm64.zip`, 61 MB, 2870 files) | Built the Qt 6.8.3 + Quick3D 3D app with the official monolithic macOS kit, linked with a local stub for the legacy `AGL` framework (absent from the macOS 26+ SDK, unused by swmcu), then ran `scripts/package-macos.sh --app … --format zip`: `macdeployqt` deployed Qt frameworks, plugins and QML modules; the script ad-hoc signed the outer bundle with sealed resources; `codesign --verify --deep --strict` passed; extracting the zip and launching the app produced a 3D workbench screenshot. DMG creation was skipped in this sandbox (disk-image creation is restricted here). |
+### Packaging and metadata checks
+
 | Check | Result |
 | --- | --- |
 | All shell scripts (`scripts/package-*.sh`, `packaging/common/common.sh`) | `bash -n` passes |
@@ -683,11 +715,11 @@ hygiene (no host-specific paths or user names).
 | Workflows + Flatpak manifest | Parsed with PyYAML; `actionlint` 1.7.7 reports no errors (`.github/actionlint.yaml` declares the `harmonyos` self-hosted runner label) |
 | Plists, entitlements, storyboard, Android XML, AppStream, vector drawables | XML well-formed (`xmllint`/ElementTree), `plutil -lint` passes for Apple plists |
 | `LaunchScreen.storyboard` | Compiles with `xcrun ibtool` (no errors/warnings/notices) |
-| iOS asset catalog | `xcrun actool` compiles the single-size 1024 icon catalog to `Assets.car` + `AppIcon60x60@2x.png` + `AppIcon76x76@2x~ipad.png` + partial Info.plist; partial plist merge into `Info.plist` and ad-hoc `codesign --force --sign -` verified on a probe bundle |
-| iOS CMake integration probe | A minimal Qt Quick app using the same target properties (`MACOSX_BUNDLE_INFO_PLIST`, `QT_IOS_LAUNCH_SCREEN`, `MACOSX_BUNDLE_GUI_IDENTIFIER`, `Assets.xcassets`) configured and built for device (`QT_APPLE_SDK=iphoneos`) with Qt 6.8.0 for iOS + host Qt using Ninja. Resulting `swmcu.app` had `CFBundleIdentifier=org.swmcu.swmcu`, `CFBundleExecutable=swmcu`, `CFBundleShortVersionString=1.0.0`, `UILaunchStoryboardName=LaunchScreen`, the document types, and our `LaunchScreen.storyboard` copied into the bundle. (`xcodebuild` itself could not run in the sandboxed environment because Xcode's DerivedData directory is not writable there.) |
+| iOS asset catalog | `xcrun actool` compiles the single-size 1024 icon catalog to `Assets.car` + `AppIcon60x60@2x.png` + `AppIcon76x76@2x~ipad.png` + partial Info.plist; partial plist merge into `Info.plist` and ad-hoc `codesign --force --sign -` verified on probe and simulator bundles |
+| iOS build script | `--ninja` path builds simulator and unsigned device bundles without an Xcode project: CMake with `-DQT_APPLE_SDK` and `-DCMAKE_OSX_SYSROOT`, `actool` icon compilation, platform metadata injection (`MinimumOSVersion`, `UIDeviceFamily`, `CFBundleSupportedPlatforms`, `DTPlatformName`, `DTSDKName`), simulator arch selection (`SWMCU_IOS_SIM_ARCH`), ad-hoc signing for simulator bundles and unsigned `.ipa` + `.zip` output. The Xcode-generator signed path remains for archives/exports. |
 | macOS Info.plist template | Configured into a CMake probe bundle; `CFBundleIdentifier`, versions, executable and `LSApplicationCategoryType` were substituted correctly. A locally built `swmcu.app` from the project's CMake build also contained the expected template values (`org.swmcu.swmcu`, `1.0.0`, `LSMinimumSystemVersion` 12.0, `CFBundleIconFile` `swmcu.icns`). |
-| macOS packaging script (zip path) | Run with `--app` on a copy of a locally built `swmcu.app` using a Qt 6.12.1 macOS installation: `swmcu.icns` was copied into `Contents/Resources`, `macdeployqt` deployed Qt frameworks/plugins/QML modules, `codesign --verify --deep --strict` passed, and `swmcu-1.0.0-macos-arm64.zip` (53 MB, 704 framework files, signed `swmcu.app`) was produced. DMG creation could not be validated in the sandboxed environment because disk image creation (`hdiutil create`/`diskutil image create`) is blocked there; `hdiutil` works on normal macOS sessions and GitHub macOS runners. |
-| Android package source | `aapt2 compile` + `aapt2 link` against `android.jar` (API 36) succeeded; `aapt2 dump badging` reported package `org.swmcu.swmcu`, versionName `1.0.0`, adaptive icon `res/mipmap-anydpi-v26/ic_launcher.xml`, launchable activity `org.qtproject.qt.android.bindings.QtActivity`, and label `swmcu` once the `app_name` placeholder was filled |
+| macOS packaging script (zip path) | Run with `--app` on a copy of a locally built `swmcu.app` using a Homebrew Qt 6.12.1 installation: `swmcu.icns` was copied into `Contents/Resources`, `macdeployqt` deployed Qt frameworks/plugins/QML modules, `codesign --verify --deep --strict` passed, and `swmcu-1.0.0-macos-arm64.zip` (53 MB, 704 framework files, signed `swmcu.app`) was produced. A second run with the official Qt 6.8.3 macOS kit + Quick3D is described in the artifact table above. The script now explicitly signs the outer application bundle after `macdeployqt` (ad-hoc by default or with the configured identity/hardened runtime/entitlements), because a linker-signed executable left by some Qt installations otherwise fails strict verification. DMG creation could not be validated in the sandboxed environment because disk image creation (`hdiutil create`/`diskutil image create`) is blocked there; `hdiutil` works on normal macOS sessions and GitHub macOS runners. |
+| Android package source | `aapt2 compile` + `aapt2 link` against `android.jar` (API 36) succeeded; `aapt2 dump badging` reported package `org.swmcu.swmcu`, versionName `1.0.0`, adaptive icon `res/mipmap-anydpi-v26/ic_launcher.xml`, launchable activity `org.qtproject.qt.android.bindings.QtActivity`, and label `swmcu` once the `app_name` placeholder was filled; the full Gradle build with Qt 6.8.3 succeeded after removing the stale `NormalTheme` theme reference |
 | CPack configuration | Generated a TGZ with the expected `swmcu-1.0.0-linux-x86_64/usr/...` layout; `cpack` and `debian`/`rpm` builders are not available on the macOS development host, so DEB/RPM generation was not executed locally |
 | HarmonyOS template | JSON5 parses after comment/trailing-comma normalization; required files (`entry/src/main/module.json5`, `AppScope/app.json5`, `build-profile.json5`, hvigor config, resources/icons) present; local `harmonydeployqt` (Qt 6.12.1) `--help` and DevEco `hvigorw --version` checked |
 | Web shell/server | `serve.py` passes `python3 -m py_compile`; shell placeholders and `qtLoad` usage checked by `validate.py` |
@@ -697,9 +729,9 @@ hygiene (no host-specific paths or user names).
 
 | Item | Why it was not built here |
 | --- | --- |
-| `swmcu` application build, macOS DMG, Windows zip/NSIS, Linux AppImage/DEB/RPM/Flatpak | The application itself was built separately from packaging validation. The macOS zip path was exercised on a copy of an existing local build (see above); DMG creation, Windows packaging and Linux packaging were not executed here. The application build and desktop packages are exercised by the CI matrix |
-| Android APK/AAB | No Qt for Android kit is installed (Android SDK/NDK/JDK are present); CI's `android.yml`/`release.yml` builds the APK |
-| iOS signed `.ipa` / simulator build | `xcodebuild` could not write Xcode DerivedData in the sandbox; run `scripts/package-ios.sh` on a normal macOS session/CI runner |
+| macOS DMG, Windows zip/NSIS, Linux AppImage/DEB/RPM/Flatpak | The macOS `.app` and zip path were built locally (see above). DMG creation could not be validated in the sandbox (`hdiutil`/`diskutil image create` restrictions); Windows and Linux packages require those hosts/toolchains and are exercised by the CI matrix |
+| Android release APK/AAB, emulator/device run | The debug APK was built and signature-verified (see above). Release signing needs a keystore; AAB generation and running on an emulator/device were not performed here (no AVD system image was installed) and are covered by `android.yml`/`release.yml` |
+| iOS signed `.ipa`, simulator launch, device install | The arm64 device app and unsigned `.ipa`/`.zip` were built; signing/export needs an Apple Developer team and provisioning profile, and device installation needs hardware. The x86_64 simulator bundle was built and ad-hoc signed; launching it requires the universal iOS platform runtime (Rosetta) on Apple Silicon, which is not installed by default in this environment |
 | WebAssembly bundle | No Qt for WebAssembly kit or emsdk installed; CI's `web.yml`/`release.yml` builds it |
 | HarmonyOS HAP | Qt for HarmonyOS (6.12+ tech preview) kit not installed; require Qt for HarmonyOS kit + OpenHarmony SDK + hvigor |
 | Signed/notarized macOS or Authenticode-signed Windows builds | Require signing certificates and identities; scripts support them, CI leaves them opt-in |
@@ -711,7 +743,15 @@ hygiene (no host-specific paths or user names).
   automatic signing, but App Store Connect API keys, manual signing profiles and
   `xcodebuild -exportArchive` behavior on hosted runners should be verified with
   a real Apple Developer account. The `app-store-connect` export method requires
-  Xcode 15+.
+  Xcode 15+. For local headless builds, `scripts/package-ios.sh --ninja
+  --unsigned` produces an arm64 device app and unsigned `.ipa`/`.zip` without
+  an Xcode project; sign those with `codesign`/`xcodebuild -exportArchive` and a
+  provisioning profile before installing.
+- **iOS simulator on Apple Silicon:** Qt 6.8's simulator libraries are x86_64.
+  Xcode 26+ requires the universal iOS platform component
+  (`xcodebuild -downloadPlatform iOS -architectureVariant universal`) and
+  running the Simulator under Rosetta; the arm64-only default runtime rejects
+  x86_64 simulator apps. `SWMCU_IOS_SIM_ARCH` selects the build architecture.
 - **HarmonyOS:** the vendored template is based on Qt's HarmonyOS template for
   Qt 6.12 and assumes a compatible SDK; `compatibleSdkVersion` is set to
   `6.1.1(24)` while Qt's upstream default is `26.0.0`. Adjust it to your
@@ -728,6 +768,11 @@ hygiene (no host-specific paths or user names).
   qml` as usual. On newer macOS releases `hdiutil create` is deprecated and
   emits a warning; the script falls back to `diskutil image create from` if
   `hdiutil` fails.
+  The official Qt 6.8.3 macOS binaries link the legacy `AGL` framework, which
+  is absent from the macOS 26+ SDK; on those SDKs link against a stub `-F` path
+  or use Qt 6.9+/6.10+ (CI's macOS 14 runner still ships the AGL stub). The
+  locally built Qt 6.8.3 macOS app was linked with a stub and runs with the 3D
+  workbench.
 - **Linux DEB/RPM** depend on the distribution's Qt 6.8+ runtime; build them on
   the oldest supported distribution. The AppImage is the portable artifact.
 - **Flatpak** is an optional, untested manifest; it may need runtime/Quick 3D
