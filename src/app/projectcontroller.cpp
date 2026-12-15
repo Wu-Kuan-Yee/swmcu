@@ -839,6 +839,13 @@ QString ProjectController::saveProject(const QUrl& url)
     return {};
 }
 
+QString ProjectController::saveCurrentProject()
+{
+    if (m_currentFilePath.isEmpty())
+        return i18n::translateKey("editor.error.invalid_path");
+    return saveProject(QUrl::fromLocalFile(m_currentFilePath));
+}
+
 QString ProjectController::addComponent(const QString& partId, double x, double z)
 {
     const PartDef* part = Catalog::instance().part(partId);

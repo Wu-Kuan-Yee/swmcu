@@ -291,12 +291,12 @@ QString FirmwareController::importFirmware(const QUrl& url, const QString& board
         path = QUrl(path).toLocalFile();
     const QFileInfo info(path);
     if (!info.exists() || !info.isFile())
-        return i18n::translateKey("firmware.error.read_failed");
+        return i18n::translateKey("firmware.error.read");
     if (info.size() > kMaxFirmwareBytes)
         return i18n::translateKey("firmware.error.too_large");
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
-        return i18n::translateKey("firmware.error.read_failed");
+        return i18n::translateKey("firmware.error.read");
     const QByteArray bytes = f.readAll();
     if (bytes.isEmpty())
         return i18n::translateKey("firmware.error.empty");

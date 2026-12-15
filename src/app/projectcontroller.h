@@ -60,6 +60,7 @@ public:
     Q_INVOKABLE bool newProject(const QString& boardId, const QString& name = QString());
     Q_INVOKABLE QString openProject(const QUrl& url);
     Q_INVOKABLE QString saveProject(const QUrl& url);
+    Q_INVOKABLE QString saveCurrentProject();
     Q_INVOKABLE void setProjectName(const QString& name);
     Q_INVOKABLE void markClean();
 
