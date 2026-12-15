@@ -1,0 +1,188 @@
+# STM32F103 Blue Pill Blinky Demo
+
+Demo firmware for the **STM32F103C8T6 "Blue Pill"** board (`stm32f103-bluepill`)
+in the swmcu simulator. It is a bare-metal Cortex-M3 program built with
+`arm-none-eabi-gcc`, with no newlib, no semihosting and no interrupts, and it
+only uses the peripheral register model implemented by the simulator.
+
+The firmware is small enough to read in one sitting and exercises the parts of
+the ARM core that C firmware normally needs: vector-table reset, `.data`/`.bss`
+initialisation, `BL`/`BX`, `PUSH`/`POP`, 32-bit `LDR.W`/`STR.W`, `MOVW`/`MOVT`,
+`IT` blocks, `MULS`, `UBFX`, `CLZ`, conditional branches and bit-band-free
+read-modify-write of MMIO registers.
+
+## What it does
+
+* Prints a boot banner and prompt on **USART1**:
+  `STM32F103 ready @ 72 MHz`.
+* Blinks the LED on **PA5** (active high). The full blink period follows the
+  potentiometer on **PA1** from 120 ms to about 1200 ms.
+* Reads the push button on **PA0** (internal pull-up, pressed reads 0). While
+  the button is held down the LED is forced on and the active buzzer on
+  **PB8** is driven high; press and release are reported on the serial port.
+* Converts the potentiometer with **ADC1 channel 1** every 50 ms and prints a
+  status line about once per second with the raw sample, the voltage, the
+  resulting blink period and the button/LED state.
+* Toggles the optional onboard LED on **PC13** (active low) once per status
+  report.
+* Echoes bytes received on USART1, so the serial console is interactive if the
+  simulator's serial input is used. Nothing is echoed when no input is
+  injected.
+
+The main loop polls every 1 ms using SysTick, so a button press is debounced
+and acted on within about 3 ms even while the LED is in the middle of a long
+blink period.
+
+Example serial output (with the potentiometer at mid-scale and then at 90%):
+
+```text
+STM32F103 ready @ 72 MHz
+PA5 LED | PA0 button | PB8 buzzer | PA1 pot (ADC1 ch1)
+> [BTN] pressed: LED held ON, buzzer ON
+status: btn=DOWN led=ON  adc=2048 pot=1.65V blink=660ms
+[BTN] released: resume blink, buzzer OFF
+status: btn=up   led=OFF adc=2048 pot=1.65V blink=660ms
+status: btn=up   led=OFF adc=3686 pot=2.96V blink=1091ms
+```
+
+All lines are plain ASCII terminated with CR/LF (`\r\n`).
+
+## Wiring
+
+The demo matches the `examples/stm32-blinky.swmcu` project:
+
+| MCU pin | Direction | External circuit | Function |
+| --- | --- | --- | --- |
+| PA5 | output, push-pull 50 MHz | 330 Ω resistor in series with LED to GND (LED anode to resistor, cathode to GND) | LED, high = on |
+| PA0 | input, pull-up (ODR0 = 1) | push button to GND | pressed = 0 |
+| PA1 | analog input | potentiometer wiper; VCC = 3V3, GND = GND | ADC1 channel 1 |
+| PB8 | output, push-pull 50 MHz | active buzzer, `+` to PB8, `-` to GND | high = buzzer on |
+| PC13 | output, push-pull 50 MHz | onboard LED, active low | optional heartbeat |
+| PA9/PA10 | USART1 TX/RX | serial console | 115200 8N1, polled |
+
+The firmware enables the internal pull-up on PA0 and configures PA1 as an
+analog input (`CRL` nibble `0x0`). PA5/PB8/PC13 use the push-pull 50 MHz
+configuration (nibble `0x3`).
+
+## Behaviour and timing
+
+* **Time base:** SysTick is configured for a 1 ms period at 72 MHz:
+  `LOAD = 71999`, `VAL = 0`, `CTRL = 5` (ENABLE | CLKSOURCE, no interrupt).
+  `CTRL` is polled for `COUNTFLAG` (bit 16).
+* **Blink period:** `period_ms = 120 + (adc * 1080) >> 12`, which maps
+  ADC 0..4095 to 120..1199 ms. The LED toggles every `period_ms / 2` ms, so
+  the full on+off cycle is `period_ms`.
+* **Button handling:** sampled every 1 ms and debounced for 3 consecutive
+  samples. A press holds PA5 high and PB8 high and prints a message; a release
+  turns the buzzer off, prints a message and resumes toggling.
+* **Voltage display:** `millivolts = (adc * 3300) >> 12`, i.e. 4096 is used as
+  the ADC full scale (0..4095 maps to 0..3299 mV). The value is printed as
+  `X.YZ` V with two decimals.
+* **ADC sampling:** PA1 is sampled every 50 ms. Each conversion writes
+  `SQR3 = 1`, then `CR2 = (1 << 0) | (1 << 22)` (ADON | SWSTART), polls `SR`
+  for EOC (bit 1) and reads `DR`.
+* **Status report:** once per 1000 ms the firmware prints
+  `status: btn=... led=... adc=... pot=...V blink=...ms`, then toggles PC13.
+  The `btn`, `led` and `adc` fields are padded to a fixed width so lines stay
+  aligned when printed in a terminal.
+
+## Memory map and startup
+
+* Flash: 64 KiB at `0x08000000`; SRAM: 20 KiB at `0x20000000`.
+* The vector table starts at `0x08000000`:
+  * word 0: initial stack pointer `0x20005000` (top of SRAM),
+  * word 1: `Reset_Handler` with the Thumb bit set.
+  * The remaining core exception vectors point at `Default_Handler`, which
+    spins forever; the demo does not enable interrupts.
+* `startup.s` copies `.data` from flash (`_sidata`) to SRAM (`_sdata`..`_edata`),
+  clears `.bss` (`_sbss`..`_ebss`), calls `main()`, and parks in an infinite
+  loop if `main()` ever returns. It only uses Thumb-1 instructions plus `BL`,
+  so the same startup pattern also works on Cortex-M0+.
+* The linker script is `stm32f103c8.ld`. The firmware has no `.data` content in
+  this build; the startup copy loop is still included so the template is
+  complete.
+
+## Peripheral register model used
+
+Only the registers listed below are touched. The simulator model ignores RCC
+and clock configuration, so the firmware does not enable peripheral clocks or
+program the PLL; on real hardware those steps would be required and SysTick
+would need the 72 MHz PLL clock.
+
+* **SysTick** at `0xE000E010`: `CTRL` `0x00`, `LOAD` `0x04`, `VAL` `0x08`.
+  Reading `CTRL` returns `COUNTFLAG` in bit 16 and clears it.
+* **USART1** at `0x40013800`: `SR` `0x00` (TXE bit 7, TC bit 6, RXNE bit 5),
+  `DR` `0x04`, `BRR` `0x08` (`0x271` for 115200 at 72 MHz), `CR1` `0x0C`.
+  TX polls TXE and writes `DR`. RX is polled once per millisecond and echoed.
+* **GPIOA/B/C**: `CRL` `0x00`, `CRH` `0x04`, `IDR` `0x08`, `ODR` `0x0C`,
+  `BSRR` `0x10` (low 16 bits set, high 16 bits reset), `BRR` `0x14`.
+* **ADC1** at `0x40012400`: `SR` `0x00` (EOC bit 1), `CR2` `0x08` (ADON bit 0,
+  SWSTART bit 22), `SQR3` `0x34` (channel in bits 4:0), `DR` `0x4C`
+  (12-bit result; reading `DR` clears EOC).
+
+No other peripherals, DMA, interrupts or timers are used.
+
+## Build
+
+Requirements: an `arm-none-eabi` GCC toolchain (`gcc`, `objcopy`, `size`) in
+`PATH`. Set `CROSS_COMPILE` if your toolchain uses a different prefix.
+
+```sh
+./build.sh
+```
+
+The script compiles `startup.s` and `main.c` with
+`-mcpu=cortex-m3 -mthumb -Os -ffreestanding -fno-builtin -nostdlib`, links with
+`stm32f103c8.ld`, and writes:
+
+* `build/firmware.elf` (ELF with debug symbols, ignored by git)
+* `build/firmware.map` (linker map, ignored by git)
+* `firmware.hex` (Intel HEX with absolute addresses starting at `0x08000000`,
+  tracked in the repository)
+
+The image occupies 1296 bytes of flash (`.text`; `.data` is empty) and uses
+20 bytes of `.bss` for the small amount of mutable state (counters and cached
+pin/ADC values).
+
+## Limitations and notes
+
+* **Instruction set:** the firmware is compiled to Thumb-1 plus a small
+  Thumb-2 subset (32-bit `LDR.W`/`STR.W`, `MOVW`/`MOVT`, `IT` blocks, 32-bit
+  branches, `ORR.W`/`BIC.W`/`AND.W`, `MULS`/`MLS`, `UBFX`, `CLZ`, `STMDB`).
+  It deliberately avoids variable division, 64-bit arithmetic, floating point
+  and large `switch` tables (which would pull in libgcc helpers or `TBB`/`TBH`
+  jump tables), so no helper routines or unimplemented encodings are needed.
+* **Polling only:** there are no interrupt handlers. SysTick, UART, button and
+  ADC are all polled in the main loop. `WFI` is not used.
+* **No newlib or semihosting:** the build is freestanding. Decimal output uses
+  repeated subtraction instead of division routines, so no libgcc helper is
+  needed and no `SVC`/`BKPT` instruction is emitted. (The ARM core treats `SVC`
+  and `BKPT` as faults because exceptions are not modelled.)
+* **RCC/clock setup omitted:** the simulator model ignores clock gates and
+  runs SysTick at the board clock (`72 MHz`). On a real board the firmware
+  would need to enable GPIOA/B/C, USART1 and ADC1 clocks and switch to the PLL
+  before the same register writes would work.
+* **Baud rate:** `BRR` is programmed for 115200, but the simulator's USART
+  model does not use it; serial output is a text stream.
+* **ADC approximation:** the display and blink scaling use `>> 12` (divide by
+  4096) rather than dividing by 4095, which is simpler and avoids a division
+  routine. At full scale this reads 3299 mV instead of 3300 mV. The
+  potentiometer wiper voltage is converted as `adc = round(V / 3.3 * 4095)`.
+* **Button bounce:** the 3 ms debounce is a simple counter; real switch bounce
+  could require a longer window.
+* **Optional PC13 LED:** the simulator exposes PC13 as the onboard LED. The
+  demo toggles it once per status report; it is not part of the external
+  circuit.
+* **RX echo:** echoing happens only when the simulator feeds bytes into the
+  USART receive queue; otherwise `RXNE` stays clear.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `main.c` | Demo application: drivers, state machine, serial output |
+| `startup.s` | Vector table and reset handler |
+| `stm32f103c8.ld` | Linker script (flash `0x08000000` 64 KiB, SRAM `0x20000000` 20 KiB) |
+| `build.sh` | Portable build script (toolchain from `PATH`) |
+| `firmware.hex` | Prebuilt Intel HEX image for the simulator |
+| `README.md` | This document |
