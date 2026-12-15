@@ -91,11 +91,15 @@ export QT_IOS_PATH=/path/to/Qt/6.8.3/ios
 # Optional; script falls back to the sibling macos kit:
 export QT_HOST_PATH=/path/to/Qt/6.8.3/macos
 
-# Simulator build (unsigned/ad-hoc, runnable in Xcode Simulator):
+# Simulator build (ad-hoc signed, runnable in Xcode Simulator):
 scripts/package-ios.sh --simulator
+scripts/package-ios.sh --simulator --ninja
+# On Apple Silicon with Qt 6.8's x86_64 simulator libraries:
+SWMCU_IOS_SIM_ARCH=x86_64 scripts/package-ios.sh --simulator --ninja
 
-# Device build without signing (inspectable .app in a zip):
+# Device build without signing (inspectable .app in a zip + unsigned IPA):
 scripts/package-ios.sh
+scripts/package-ios.sh --ninja --unsigned
 
 # Signed device build (needs Xcode signing setup for org.swmcu.swmcu):
 export TEAM_ID=ABCDE12345
@@ -108,15 +112,29 @@ Environment variables: `QT_IOS_PATH`, `QT_HOST_PATH`, `TEAM_ID`,
 `CODESIGN_IDENTITY`, `SWMCU_IOS_SIGNING_STYLE` (`Automatic`/`Manual`),
 `SWMCU_IOS_PROVISIONING_PROFILE`, `SWMCU_IOS_EXPORT_METHOD`, `SWMCU_VERSION`,
 `SWMCU_BUILD_DIR`, `SWMCU_DIST_DIR`, `SWMCU_ENABLE_3D`,
-`SWMCU_IOS_DEPLOYMENT_TARGET` (default `16.0`).
+`SWMCU_IOS_DEPLOYMENT_TARGET` (default `16.0`), `SWMCU_IOS_GENERATOR`
+(`Xcode` or `Ninja`), `SWMCU_IOS_SIM_ARCH` (`arm64`/`x86_64`).
 
 Artifacts (`dist/`):
 
 | Mode | Artifact |
 | --- | --- |
 | Signed device | `swmcu-<version>-ios-arm64.ipa` |
-| Unsigned device | `swmcu-<version>-ios-arm64-unsigned.zip` |
+| Unsigned device | `swmcu-<version>-ios-arm64-unsigned.ipa` and `.zip` |
 | Simulator | `swmcu-<version>-ios-simulator-<arch>.zip` |
+
+`--ninja` (or `SWMCU_IOS_GENERATOR=Ninja`) builds simulator and unsigned device
+bundles with CMake/Ninja instead of generating an Xcode project. The script
+compiles the asset catalog with `actool`, injects the platform metadata keys
+iOS expects (`MinimumOSVersion`, `UIDeviceFamily`, `CFBundleSupportedPlatforms`,
+`DTPlatformName`, `DTSDKName`), copies the launch storyboard, and ad-hoc signs
+simulator bundles. Signed archives and App Store exports still use the Xcode
+generator and `xcodebuild archive`/`-exportArchive`.
+
+Qt 6.8's iOS simulator libraries are `x86_64`; on Apple Silicon, Xcode 26+
+requires the universal iOS platform runtime
+(`xcodebuild -downloadPlatform iOS -architectureVariant universal`) so the
+Simulator can run x86_64 apps under Rosetta.
 
 `--archive PATH` exports an existing `.xcarchive` instead of building;
 `--keep-xcarchive` copies the archive into `dist/`.

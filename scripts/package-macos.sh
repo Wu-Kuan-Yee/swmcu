@@ -244,12 +244,30 @@ fi
 
 swmcu_run "${MACDEPLOYQT}" "${APP_PATH}" "${DEPLOY_ARGS[@]}"
 
-# Optional explicit entitlements pass (for example when a future dependency
-# needs allow-jit). macdeployqt already signed nested frameworks.
-if [ "${SKIP_CODESIGN}" -ne 1 ] && [ -n "${SWMCU_ENTITLEMENTS:-}" ] && [ -n "${IDENTITY}" ]; then
-    [ -f "${SWMCU_ENTITLEMENTS}" ] || swmcu_die "SWMCU_ENTITLEMENTS does not exist: ${SWMCU_ENTITLEMENTS}"
-    swmcu_run codesign --force --options runtime --entitlements "${SWMCU_ENTITLEMENTS}" \
-        --timestamp --sign "${IDENTITY}" "${APP_PATH}"
+# Sign the outer bundle explicitly. Some Qt installations ship the executable
+# linker-signed only, and macdeployqt does not always add the bundle signature
+# and sealed resources, which makes `codesign --verify --deep --strict` fail.
+# Re-signing here covers both ad-hoc local builds and Developer ID builds, and
+# applies optional hardened-runtime flags and entitlements to the bundle.
+if [ "${SKIP_CODESIGN}" -ne 1 ]; then
+    SIGN_ARGS=(--force --deep --sign)
+    if [ -n "${IDENTITY}" ]; then
+        SIGN_ARGS+=("${IDENTITY}")
+        if [ "${SWMCU_HARDENED_RUNTIME:-0}" = "1" ] || [ -n "${SWMCU_NOTARY_PROFILE:-}" ]; then
+            SIGN_ARGS+=(--options runtime)
+        fi
+        if [ "${SWMCU_CODESIGN_TIMESTAMP:-0}" = "1" ] || [ -n "${SWMCU_NOTARY_PROFILE:-}" ]; then
+            SIGN_ARGS+=(--timestamp)
+        fi
+        if [ -n "${SWMCU_ENTITLEMENTS:-}" ]; then
+            [ -f "${SWMCU_ENTITLEMENTS}" ] || swmcu_die "SWMCU_ENTITLEMENTS does not exist: ${SWMCU_ENTITLEMENTS}"
+            SIGN_ARGS+=(--entitlements "${SWMCU_ENTITLEMENTS}")
+        fi
+    else
+        SIGN_ARGS+=(-)
+    fi
+    swmcu_log "signing application bundle (${IDENTITY:-ad-hoc})"
+    swmcu_run codesign "${SIGN_ARGS[@]}" "${APP_PATH}"
 fi
 
 if [ "${SKIP_CODESIGN}" -ne 1 ]; then

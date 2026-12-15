@@ -4,7 +4,8 @@
 # Modes (default: device):
 #   device (signed)   xcodebuild archive + -exportArchive -> swmcu-<version>-ios-arm64.ipa
 #   device (unsigned) xcodebuild build with signing disabled -> ...-ios-arm64-unsigned.zip
-#                     (only when TEAM_ID is empty; not installable without signing)
+#                     and ...-ios-arm64-unsigned.ipa (Payload/swmcu.app; not
+#                     installable without signing/provisioning)
 #   --simulator       xcodebuild build for iOS Simulator -> ...-ios-simulator-<arch>.zip
 #
 # Artifacts (default: <repo>/dist):
@@ -25,6 +26,13 @@
 #   SWMCU_DIST_DIR         Output directory (default: <repo>/dist)
 #   SWMCU_ENABLE_3D        ON/OFF (default: ON)
 #   SWMCU_IOS_DEPLOYMENT_TARGET  Minimum iOS version used when compiling assets (default: 16.0)
+#   SWMCU_IOS_GENERATOR    Xcode (default) or Ninja. Ninja builds the simulator and
+#                          unsigned device bundles without generating an Xcode
+#                          project, which is useful in headless/CI environments;
+#                          signed device archives still require the Xcode generator.
+#   SWMCU_IOS_SIM_ARCH     Simulator architecture (default: host arch). Use x86_64
+#                          with Qt kits that only ship an x86_64 simulator slice
+#                          (for example Qt 6.8.0).
 #
 # This script only runs on macOS with Xcode and the Xcode command line tools.
 
@@ -47,6 +55,7 @@ Options:
   --identity NAME         Codesign identity (default: \$CODESIGN_IDENTITY)
   --export-method METHOD  development (default), ad-hoc, app-store-connect, release-testing
   --archive PATH          Export an existing .xcarchive instead of building
+  --ninja                 Build with Ninja instead of Xcode (simulator/unsigned)
   --build-dir DIR         Build directory (default: \$SWMCU_BUILD_DIR or <repo>/build-ios)
   --dist-dir DIR          Output directory (default: \$SWMCU_DIST_DIR or <repo>/dist)
   --version VER           Override the version read from CMakeLists.txt
@@ -58,6 +67,7 @@ Environment: QT_IOS_PATH, QT_HOST_PATH, TEAM_ID, CODESIGN_IDENTITY,
 SWMCU_IOS_SIGNING_STYLE, SWMCU_IOS_PROVISIONING_PROFILE, SWMCU_IOS_EXPORT_METHOD,
 SWMCU_VERSION, SWMCU_BUILD_DIR, SWMCU_DIST_DIR, SWMCU_ENABLE_3D,
 SWMCU_IOS_DEPLOYMENT_TARGET.
+SWMCU_IOS_GENERATOR, SWMCU_IOS_SIM_ARCH.
 EOF
 }
 
@@ -77,6 +87,7 @@ DEPLOY_MIN="${SWMCU_IOS_DEPLOYMENT_TARGET:-16.0}"
 EXISTING_ARCHIVE=""
 RECONFIGURE=0
 KEEP_XCARCHIVE=0
+GENERATOR="${SWMCU_IOS_GENERATOR:-Xcode}"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -91,6 +102,7 @@ while [ "$#" -gt 0 ]; do
         --version) VERSION="$2"; shift 2 ;;
         --reconfigure) RECONFIGURE=1; shift ;;
         --keep-xcarchive) KEEP_XCARCHIVE=1; shift ;;
+        --ninja) GENERATOR="Ninja"; shift ;;
         -h|--help) usage; exit 0 ;;
         *) swmcu_die "unknown option: $1 (try --help)" ;;
     esac
@@ -104,6 +116,13 @@ case "${SIGNING_STYLE}" in
     Automatic|Manual) ;;
     *) swmcu_die "SWMCU_IOS_SIGNING_STYLE must be Automatic or Manual (got: ${SIGNING_STYLE})" ;;
 esac
+case "${GENERATOR}" in
+    Xcode|Ninja) ;;
+    *) swmcu_die "SWMCU_IOS_GENERATOR must be Xcode or Ninja (got: ${GENERATOR})" ;;
+esac
+if [ "${GENERATOR}" = "Ninja" ] && [ "${MODE}" = "device" ] && [ "${UNSIGNED}" -ne 1 ] && [ -n "${TEAM_ID}" ]; then
+    swmcu_die "signed device archives need the Xcode generator; rerun without --ninja"
+fi
 
 if [ "$(uname -s)" != "Darwin" ]; then
     swmcu_die "iOS packaging must run on macOS; current host: $(uname -s)"
@@ -268,6 +287,64 @@ zip_app() {
     swmcu_log "created ${out}"
 }
 
+ipa_app() {
+    local app="$1"
+    local out="$2"
+    local stage="${WORK_DIR}/Payload"
+    rm -rf "${stage}"
+    mkdir -p "${stage}"
+    cp -R "${app}" "${stage}/swmcu.app"
+    rm -f "${out}"
+    if command -v ditto >/dev/null 2>&1; then
+        (cd "${WORK_DIR}" && ditto -c -k --keepParent Payload "${out}")
+    else
+        (cd "${WORK_DIR}" && zip -qry "${out}" Payload)
+    fi
+    swmcu_log "created ${out}"
+}
+
+# Xcode adds platform metadata to Info.plist during the build. A CMake Ninja
+# build produces the bundle directly, so add the keys iOS needs to install and
+# launch the app, before signing.
+inject_ios_platform_metadata() {
+    local app="$1"
+    local sdk="$2"
+    local plist="${app}/Info.plist"
+    [ -f "${plist}" ] || swmcu_die "Info.plist not found in ${app}"
+    local sdk_version
+    sdk_version="$(xcrun --sdk "${sdk}" --show-sdk-version 2>/dev/null || true)"
+    local platform_name="iphoneos"
+    local bundle_platform="iPhoneOS"
+    if [ "${sdk}" = "iphonesimulator" ]; then
+        platform_name="iphonesimulator"
+        bundle_platform="iPhoneSimulator"
+    fi
+    swmcu_log "adding ${platform_name} platform metadata to Info.plist"
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "${plist}" "${DEPLOY_MIN}" "${platform_name}" "${bundle_platform}" "${sdk_version}" <<'PY'
+import plistlib
+import sys
+
+info_path, deploy_min, platform_name, bundle_platform, sdk_version = sys.argv[1:6]
+with open(info_path, "rb") as handle:
+    info = plistlib.load(handle)
+info.setdefault("MinimumOSVersion", deploy_min)
+info.setdefault("UIDeviceFamily", [1, 2])
+info["CFBundleSupportedPlatforms"] = [bundle_platform]
+info["DTPlatformName"] = platform_name
+info.setdefault("DTCompiler", "com.apple.compilers.llvm.clang.1_0")
+if sdk_version:
+    info["DTSDKName"] = f"{platform_name}{sdk_version}"
+    info["DTPlatformVersion"] = sdk_version
+with open(info_path, "wb") as handle:
+    plistlib.dump(info, handle, fmt=plistlib.FMT_BINARY)
+PY
+    else
+        swmcu_warn "python3 not found; skipping iOS platform metadata injection"
+    fi
+    plutil -lint "${plist}" >/dev/null || swmcu_die "Info.plist validation failed after platform metadata update"
+}
+
 # --- Export an existing archive (or one built below) ----------------------
 export_archive() {
     local archive="$1"
@@ -349,12 +426,28 @@ if [ "${RECONFIGURE}" -eq 1 ] || [ ! -f "${BUILD_DIR}/CMakeCache.txt" ]; then
     CONFIGURE_ARGS=(
         -S "${SWMCU_REPO_ROOT}"
         -B "${BUILD_DIR}"
-        -G Xcode
         -DCMAKE_BUILD_TYPE=Release
         -DQT_APPLE_SDK="${SDK}"
+        -DCMAKE_OSX_SYSROOT="${SDK}"
         -DSWMCU_ENABLE_3D="${SWMCU_ENABLE_3D:-ON}"
         -DSWMCU_BUILD_TESTS=OFF
     )
+    if [ "${GENERATOR}" = "Ninja" ]; then
+        swmcu_require_cmd cmake "install CMake"
+        CONFIGURE_ARGS+=(-G Ninja)
+    else
+        CONFIGURE_ARGS+=(-G Xcode)
+    fi
+    if [ "$MODE" = "simulator" ]; then
+        SIM_ARCH="${SWMCU_IOS_SIM_ARCH:-$(uname -m)}"
+        case "${SIM_ARCH}" in
+            arm64|x86_64) ;;
+            *) swmcu_die "SWMCU_IOS_SIM_ARCH must be arm64 or x86_64 (got: ${SIM_ARCH})" ;;
+        esac
+        CONFIGURE_ARGS+=("-DCMAKE_OSX_ARCHITECTURES=${SIM_ARCH}")
+    else
+        CONFIGURE_ARGS+=("-DCMAKE_OSX_ARCHITECTURES=arm64")
+    fi
     if [ -n "${QT_HOST_PATH:-}" ]; then
         CONFIGURE_ARGS+=("-DQT_HOST_PATH=${QT_HOST_PATH}")
     fi
@@ -362,10 +455,27 @@ if [ "${RECONFIGURE}" -eq 1 ] || [ ! -f "${BUILD_DIR}/CMakeCache.txt" ]; then
 else
     swmcu_log "reusing existing Xcode project in ${BUILD_DIR}"
 fi
-[ -d "${PROJECT}" ] || swmcu_die "Xcode project not found: ${PROJECT}"
+if [ "${GENERATOR}" = "Xcode" ]; then
+    [ -d "${PROJECT}" ] || swmcu_die "Xcode project not found: ${PROJECT}"
+fi
 
 # --- Simulator build -------------------------------------------------------
 if [ "$MODE" = "simulator" ]; then
+    if [ "${GENERATOR}" = "Ninja" ]; then
+        swmcu_log "building simulator app with Ninja"
+        swmcu_run cmake --build "${BUILD_DIR}" --config Release --parallel
+        APP="${BUILD_DIR}/swmcu.app"
+        [ -d "${APP}" ] || swmcu_die "could not find swmcu.app in ${BUILD_DIR}"
+        inject_ios_platform_metadata "${APP}" "iphonesimulator"
+        ensure_ios_icons "${APP}" "iphonesimulator" "adhoc"
+        print_app_info "${APP}"
+        SIM_ARCH_ACTUAL="$(lipo -archs "${APP}/swmcu" 2>/dev/null | tr ' ' '-' || true)"
+        [ -n "${SIM_ARCH_ACTUAL}" ] || SIM_ARCH_ACTUAL="${SIM_ARCH:-$(uname -m)}"
+        OUT="${DIST_DIR}/swmcu-${VERSION}-ios-simulator-${SIM_ARCH_ACTUAL}.zip"
+        zip_app "${APP}" "${OUT}"
+        swmcu_log "done. Artifact: ${OUT}"
+        exit 0
+    fi
     DERIVED="${WORK_DIR}/DerivedData"
     swmcu_run xcodebuild build \
         -project "${PROJECT}" \
@@ -382,7 +492,7 @@ if [ "$MODE" = "simulator" ]; then
     OUT="${DIST_DIR}/swmcu-${VERSION}-ios-simulator-${SIM_ARCH}.zip"
     zip_app "${APP}" "${OUT}"
     swmcu_log "done. Artifact: ${OUT}"
-    swmcu_log "note: Qt 6.8 simulator libraries are x86_64; on Apple Silicon Macs the Simulator runs them through Rosetta."
+    swmcu_log "note: Qt 6.8.0 simulator libraries are x86_64 (Rosetta); Qt 6.8.3+ ships arm64 simulator slices."
     exit 0
 fi
 
@@ -390,6 +500,23 @@ fi
 if [ "${UNSIGNED}" -eq 1 ] || [ -z "${TEAM_ID}" ]; then
     if [ "${UNSIGNED}" -ne 1 ]; then
         swmcu_warn "TEAM_ID is not set; producing an unsigned device build (not installable without signing)"
+    fi
+    if [ "${GENERATOR}" = "Ninja" ]; then
+        swmcu_log "building unsigned device app with Ninja"
+        swmcu_run cmake --build "${BUILD_DIR}" --config Release --parallel
+        APP="${BUILD_DIR}/swmcu.app"
+        [ -d "${APP}" ] || swmcu_die "could not find swmcu.app in ${BUILD_DIR}"
+        inject_ios_platform_metadata "${APP}" "iphoneos"
+        ensure_ios_icons "${APP}" "iphoneos" "none"
+        print_app_info "${APP}"
+        OUT="${DIST_DIR}/swmcu-${VERSION}-ios-arm64-unsigned.zip"
+        zip_app "${APP}" "${OUT}"
+        OUT_IPA="${DIST_DIR}/swmcu-${VERSION}-ios-arm64-unsigned.ipa"
+        ipa_app "${APP}" "${OUT_IPA}"
+        swmcu_log "done. Artifact: ${OUT}"
+        swmcu_log "      Artifact: ${OUT_IPA}"
+        swmcu_log "This bundle is unsigned; sign it with a development or distribution identity before installing on a device."
+        exit 0
     fi
     DERIVED="${WORK_DIR}/DerivedData"
     swmcu_run xcodebuild build \
@@ -407,7 +534,10 @@ if [ "${UNSIGNED}" -eq 1 ] || [ -z "${TEAM_ID}" ]; then
     print_app_info "${APP}"
     OUT="${DIST_DIR}/swmcu-${VERSION}-ios-arm64-unsigned.zip"
     zip_app "${APP}" "${OUT}"
+    OUT_IPA="${DIST_DIR}/swmcu-${VERSION}-ios-arm64-unsigned.ipa"
+    ipa_app "${APP}" "${OUT_IPA}"
     swmcu_log "done. Artifact: ${OUT}"
+    swmcu_log "      Artifact: ${OUT_IPA}"
     swmcu_log "This bundle is unsigned; sign it with a development or distribution identity before installing on a device."
     exit 0
 fi

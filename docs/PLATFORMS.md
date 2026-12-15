@@ -174,7 +174,9 @@ projects and `.hex`/`.bin` firmware images.
   landscape.
 - **Icons and theme**: the adaptive icon supplies background, foreground and
   monochrome layers; the start-window background is dark (`#0F172A`) to match the
-  launch screen. Qt 6.8's `NormalTheme` opts out of edge-to-edge enforcement.
+  launch screen. Qt 6.8's Android template defines no `NormalTheme`, so the
+  manifest sets no `android:theme` (removing a stale `@style/NormalTheme`
+  reference fixed resource linking on current SDKs).
 
 ### iOS and iPadOS
 

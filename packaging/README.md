@@ -15,7 +15,7 @@ under `dist/`.
 | Linux | [`linux/`](linux/README.md) (desktop, AppStream, CPack, Flatpak) | `scripts/package-linux.sh` | `.tar.gz`, `.AppImage`, `.deb`, `.rpm` |
 | BSD / illumos / Solaris | [`bsd/`](bsd/README.md) (notes + FreeBSD port skeleton) | build from source with system Qt | distribution packages (source build) |
 | Android | [`android/`](android/README.md) (manifest, adaptive icons, resources) | `scripts/package-android.sh` | `swmcu-<version>-android-<abi>-debug.apk`, optional release `.apk`/`.aab` |
-| iOS / iPadOS | [`ios/`](ios/README.md) (`Info.plist.in`, `LaunchScreen.storyboard`, `Assets.xcassets`, export options) | `scripts/package-ios.sh` | `swmcu-<version>-ios-arm64.ipa`, unsigned `.zip`, simulator `.zip` |
+| iOS / iPadOS | [`ios/`](ios/README.md) (`Info.plist.in`, `LaunchScreen.storyboard`, `Assets.xcassets`, export options) | `scripts/package-ios.sh` | `swmcu-<version>-ios-arm64.ipa`, unsigned `.ipa`/`.zip`, simulator `.zip` |
 | HarmonyOS NEXT | [`harmony/`](harmony/README.md) (full Qt HarmonyOS template, customized) | `scripts/package-harmony.sh` | `swmcu-<version>-harmony-<debug|release>-<signed|unsigned>.hap` |
 | WebAssembly | [`web/`](web/README.md) (`shell.html`, `serve.py`) | `scripts/package-web.sh` | `dist/swmcu-web/`, `swmcu-<version>-web.zip` |
 
@@ -79,8 +79,10 @@ QT_LINUX_PATH=/path/to/Qt/6.8.3/gcc_64 scripts/package-linux.sh
 QT_ANDROID_PATH=/path/to/Qt/6.8.3/android_arm64_v8a \
   ANDROID_SDK_ROOT=/path/to/android-sdk scripts/package-android.sh
 
-# iOS simulator zip, unsigned device zip, or signed IPA
+# iOS simulator zip (add --ninja for a CMake/Ninja build without an Xcode project)
 QT_IOS_PATH=/path/to/Qt/6.8.3/ios scripts/package-ios.sh --simulator
+QT_IOS_PATH=/path/to/Qt/6.8.3/ios scripts/package-ios.sh --simulator --ninja
+QT_IOS_PATH=/path/to/Qt/6.8.3/ios scripts/package-ios.sh --ninja --unsigned
 TEAM_ID=ABCDE12345 scripts/package-ios.sh
 
 # WebAssembly bundle + local server
@@ -115,7 +117,9 @@ matrix and which artifacts were actually built in which environment.
 | Windows zip/NSIS | NSIS and PowerShell sources reviewed; PowerShell parsed | MSVC/MinGW build, `windeployqt`, `makensis` |
 | Linux tar.gz/AppImage/deb/rpm/Flatpak | CPack config validated with a TGZ build | Linux build, `linuxdeploy`, `dpkg-dev`, `rpmbuild`, `flatpak-builder` |
 | Android APK/AAB | Manifest/resources compiled and linked with Android SDK `aapt2` | Qt for Android kit + Android SDK/NDK/JDK |
-| iOS IPA / simulator zip | Plist/storyboard/asset catalog, `actool`, plist merge and ad-hoc signing validated with a Qt 6.8 iOS probe (Ninja) | `xcodebuild archive`/`exportArchive` and device signing need Xcode + Apple credentials |
+| Android debug APK | Built locally with Qt 6.8.3 + Quick3D; `aapt2` badging and `apksigner` verification passed | Release signing/AAB and emulator run need keystore/AVD |
+| iOS device/simulator artifacts | Arm64 device app (3D), unsigned `.ipa`/`.zip`, and x86_64 simulator `.zip` built locally with Qt 6.8.3 + Quick3D via `--ninja`; icon catalog, plist metadata and ad-hoc simulator signing verified | Signed IPA/device install need Apple credentials; simulator launch needs the universal Rosetta runtime on Apple Silicon |
+| macOS deployment zip | Built locally with Qt 6.8.3 + Quick3D; `macdeployqt` deployment, ad-hoc signature, strict verification and launch from the unzipped bundle verified | DMG creation and Developer ID notarization need a normal macOS session/certificates |
 | HarmonyOS HAP | Template JSON5/layout validated; local `harmonydeployqt`/`hvigorw` tools inspected | Qt for HarmonyOS 6.12+ kit, OpenHarmony SDK, hvigor, device/emulator |
 | WebAssembly bundle | `serve.py` compiled; shell and script checked | Qt for WebAssembly kit + Emscripten 3.1.56, browser run |
 

@@ -26,10 +26,12 @@ the Qt kit:
 
 - `build.gradle` (Gradle plugin, AndroidX dependencies, `namespace
   androidPackageName`, `compileSdkVersion`, `ndkVersion`, ABI filters);
-- `res/values/styles.xml` (`NormalTheme`, which opts out of edge-to-edge
-  enforcement on Qt 6.8);
 - `res/values/libs.xml` (populated by androiddeployqt);
 - Java sources under Qt's `src/android/java`.
+
+Qt 6.8's Android template no longer ships a `NormalTheme` style, so the
+overlay manifest deliberately sets no `android:theme`; referencing
+`@style/NormalTheme` fails resource linking with current Android SDKs.
 
 `androiddeployqt` generates `gradle.properties`, `local.properties`,
 `gradlew`, `AndroidManifest.xml` additions (version, permissions, features,
