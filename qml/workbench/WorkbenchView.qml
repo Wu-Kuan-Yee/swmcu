@@ -1586,10 +1586,15 @@ Item {
     // ==================================================================
     // Pointer handlers (one clean path for mouse, touch and stylus)
     // ==================================================================
+    // Pointer events that follow a wheel/scroll gesture can be reported with
+    // the TouchPad device on macOS (and some other platforms). Every handler
+    // below must include PointerDevice.TouchPad, otherwise orbiting, panning,
+    // selection and hover stop matching after the user zooms with a scroll
+    // wheel or trackpad.
 
     HoverHandler {
         id: hover
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
         cursorShape: (pointer.dragging || pointer.orbitActive || pointer.panActive)
                      ? Qt.ClosedHandCursor
                      : (root.hoverKind !== "none"
@@ -1606,7 +1611,7 @@ Item {
         id: tap
         acceptedButtons: Qt.LeftButton
         acceptedModifiers: Qt.NoModifier
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus | PointerDevice.TouchScreen
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.TouchScreen
         gesturePolicy: TapHandler.DragThreshold
         dragThreshold: 5
         onPressedChanged: {
@@ -1623,7 +1628,7 @@ Item {
         target: null
         acceptedButtons: Qt.LeftButton
         acceptedModifiers: Qt.NoModifier
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus | PointerDevice.TouchScreen
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.TouchScreen
         dragThreshold: 5
         onActiveChanged: {
             if (active)
@@ -1642,7 +1647,7 @@ Item {
         target: null
         acceptedButtons: Qt.RightButton
         acceptedModifiers: Qt.NoModifier
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus | PointerDevice.TouchScreen
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.TouchScreen
         dragThreshold: 3
         onActiveChanged: {
             if (active) {
@@ -1663,7 +1668,7 @@ Item {
         target: null
         acceptedButtons: Qt.LeftButton
         acceptedModifiers: Qt.ShiftModifier
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus | PointerDevice.TouchScreen
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus | PointerDevice.TouchScreen
         dragThreshold: 4
         onActiveChanged: {
             if (active) {
@@ -1684,7 +1689,7 @@ Item {
         target: null
         acceptedButtons: Qt.MiddleButton
         acceptedModifiers: Qt.NoModifier
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
         dragThreshold: 3
         onActiveChanged: {
             if (active) {

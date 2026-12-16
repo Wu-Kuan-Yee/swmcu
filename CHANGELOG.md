@@ -3,6 +3,16 @@
 All notable changes to swmcu are documented in this file. The project follows
 [Semantic Versioning](https://semver.org/) beginning with its public 1.0 release.
 
+## [Unreleased]
+
+### Fixed
+
+- **Workbench interaction after zooming**: orbiting, panning, part selection,
+  dragging and hover tooltips now keep working after a mouse-wheel or trackpad
+  zoom. Qt can report pointer events that follow a scroll gesture with the
+  TouchPad device; the workbench pointer handlers previously omitted
+  `PointerDevice.TouchPad`, so they stopped matching after zooming.
+
 ## [1.0.0] — 2026-12-16
 
 The first complete release of swmcu: a cross-platform MCU and electronics
